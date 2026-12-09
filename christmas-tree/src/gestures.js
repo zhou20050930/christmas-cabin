@@ -56,6 +56,7 @@ function makePinchTracker() {
       if (openFrames < 2) return {};
       latched = false;
       openFrames = 0;
+      return { released: true };
     }
 
     const indexReach = distance(points[5], points[8]) / palm;
@@ -184,14 +185,16 @@ function cameraMessage(error) {
   }
 }
 
-export function setupGestures(onScatter, onRotate, preferCpu = false, onPinch) {
+export function setupGestures(onScatter, onRotate, preferCpu = false, onPinch, onPinchRelease) {
   const button = document.querySelector('#gesture');
   const label = document.querySelector('#gesture-label');
   const status = document.querySelector('#gesture-status');
   const video = document.querySelector('#gesture-video');
   const sampleInterval = preferCpu ? 140 : 80;
   const frameGap = preferCpu ? 45 : 10;
-  const instructions = onPinch ? basicInstructions + ' · 拇指与食指捏合选照片' : basicInstructions;
+  const pinchInstructions = ' · 拇指与食指捏合选照片' + (onPinchRelease ? '，松开归位' : '');
+  const instructions = onPinch ? basicInstructions + pinchInstructions : basicInstructions;
+  const selectedMessage = onPinchRelease ? '已选中照片 · 松开两指归位' : '已选中照片 · 张开手指后可再选';
   let session = null;
   let closing = Promise.resolve();
 
@@ -206,6 +209,7 @@ export function setupGestures(onScatter, onRotate, preferCpu = false, onPinch) {
       if (previous.hands) {
         closing = Promise.resolve(previous.work).catch(() => {}).then(() => previous.hands.close()).catch(() => {});
       }
+      if (restoreTree) onPinchRelease?.();
     }
     label.textContent = '启用手势';
     status.textContent = message;
@@ -293,14 +297,16 @@ export function setupGestures(onScatter, onRotate, preferCpu = false, onPinch) {
         }));
         const recognized = recognize(points);
         const pinch = current.trackPinch?.(points, imagePoints, recognized);
-        const pose = pinch ? '' : recognized;
+        const pose = pinch && !pinch.released ? '' : recognized;
         const { direction, held } = current.trackPalm(pose === 'palm' ? imagePoints : null, performance.now());
         current.count = pose === current.candidate ? current.count + 1 : 1;
         current.candidate = pose;
         if (pinch?.point) {
-          status.textContent = onPinch(pinch.point) ? '已选中照片 · 张开手指后可再选' : '上传照片后即可捏合查看';
+          const picked = onPinch(pinch.point);
+          if (picked !== undefined) status.textContent = picked ? selectedMessage : '上传照片后即可捏合查看';
           return;
         }
+        if (pinch?.released && onPinchRelease?.()) status.textContent = instructions;
         if (direction) {
           onRotate(direction);
           status.textContent = direction < 0 ? '向左旋转 · 握拳聚合' : '向右旋转 · 握拳聚合';

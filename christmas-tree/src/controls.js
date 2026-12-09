@@ -23,7 +23,6 @@ export function bindRange(id, onChange, format = (value) => `${value}%`) {
 export function setupPanel() {
   const toggle = document.querySelector('#panel-toggle');
   const panel = document.querySelector('#tree-panel');
-  const dialog = document.querySelector('#photo-dialog');
 
   function setOpen(open) {
     panel.hidden = !open;
@@ -33,7 +32,7 @@ export function setupPanel() {
 
   toggle.addEventListener('click', () => setOpen(panel.hidden));
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || panel.hidden || dialog.open || event.defaultPrevented) return;
+    if (event.key !== 'Escape' || panel.hidden || document.querySelector('dialog[open]') || event.defaultPrevented) return;
     setOpen(false);
     toggle.focus();
   });

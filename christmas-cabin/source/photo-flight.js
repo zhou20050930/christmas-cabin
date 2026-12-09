@@ -7,7 +7,6 @@ const lerp = THREE.MathUtils.lerp;
 
 export function mountPhotoFlight({ photos, canvas, camera, scene, preference, config, requestFrame }) {
   const dialog = document.querySelector('#photo-dialog');
-  const eggs = document.querySelector('#egg-dialog');
   const frame = dialog.querySelector('.photo-frame');
   const preview = document.querySelector('#photo-preview');
   const material = new THREE.MeshBasicMaterial({
@@ -27,11 +26,21 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
   let selected;
   let animation;
   let returning = false;
+  let openedWithPinch = false;
 
   function removeOrbit() {
     orbit = undefined;
     card.visible = false;
     material.map = null;
+  }
+
+  function cancelOrbit() {
+    if (!orbit) return;
+    removeOrbit();
+    openedWithPinch = false;
+    photos.lift();
+    photos.update();
+    requestFrame();
   }
 
   function pose(position, dimensions, roll = 0, yaw = 0, bump = 0) {
@@ -47,10 +56,8 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
   }
 
   function show(photo, fromOrbit) {
-    if (eggs.open || !photo.sprite.parent) {
-      removeOrbit();
-      photos.lift();
-      requestFrame();
+    if (document.querySelector('dialog[open]') || !photo.sprite.parent) {
+      cancelOrbit();
       return;
     }
     selected = photo;
@@ -73,9 +80,10 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     requestFrame();
   }
 
-  function start(photo) {
-    if (!photo) return false;
-    if (orbit || selected || eggs.open) return true;
+  function start(photo, viaPinch = false) {
+    if (!photo?.sprite.parent) return false;
+    if (orbit || selected || document.querySelector('dialog[open]')) return true;
+    openedWithPinch = viaPinch;
     photos.lift(photo);
     if (preference.matches) {
       show(photo, false);
@@ -91,6 +99,12 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
       width: size.x, height: size.y, angle: Math.atan2(source.x, source.z),
       radius, outer: Math.min(visibleWidth * .42, Math.max(radius + .52, 3.1)),
     };
+    card.position.copy(source);
+    card.quaternion.copy(camera.quaternion);
+    card.rotateZ(photo.sprite.material.rotation);
+    card.scale.copy(size);
+    material.color.setScalar(1);
+    material.opacity = 1;
     material.map = photo.sprite.material.map;
     material.needsUpdate = true;
     card.visible = true;
@@ -103,14 +117,56 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
   }
 
   function pickNearest({ x, y }) {
-    return start(photos.nearest(x, y, canvas, camera));
+    if (orbit?.returnFrom) cancelOrbit();
+    if (openedWithPinch && returning) dismiss();
+    if (orbit || selected || document.querySelector('dialog[open]')) return;
+    return start(photos.nearest(x, y, canvas, camera), true);
+  }
+
+  function releasePinch() {
+    if (!openedWithPinch || returning || orbit?.returnFrom) return false;
+    if (!orbit) {
+      close();
+      return true;
+    }
+    if (preference.matches) cancelOrbit();
+    else {
+      orbit.returnFrom = {
+        time: performance.now(), position: card.position.clone(), rotation: card.quaternion.clone(),
+        scale: card.scale.clone(), light: material.color.r, opacity: material.opacity,
+      };
+      requestFrame();
+    }
+    return true;
+  }
+
+  function updateReturn(photo, from, now) {
+    const progress = clamp((now - from.time) / config.returnMs, 0, 1);
+    if (progress >= 1 || preference.matches) {
+      cancelOrbit();
+      return;
+    }
+    const ease = progress * progress * (3 - 2 * progress);
+    photo.sprite.getWorldPosition(source);
+    photo.sprite.getWorldScale(size);
+    card.position.lerpVectors(from.position, source, ease);
+    card.position.y += Math.sin(progress * Math.PI) * .14;
+    card.scale.lerpVectors(from.scale, size, ease);
+    card.quaternion.copy(camera.quaternion);
+    card.rotateZ(photo.sprite.material.rotation);
+    card.quaternion.slerp(from.rotation, 1 - ease);
+    material.color.setScalar(lerp(from.light, 1, ease));
+    material.opacity = lerp(from.opacity, photo.sprite.material.opacity, ease);
   }
 
   function update(now) {
     if (!orbit) return;
     if (!orbit.photo.sprite.parent) {
-      removeOrbit();
-      photos.lift();
+      cancelOrbit();
+      return;
+    }
+    if (orbit.returnFrom) {
+      updateReturn(orbit.photo, orbit.returnFrom, now);
       return;
     }
     const age = clamp((now - orbit.start) / config.orbitMs, 0, 1);
@@ -137,6 +193,7 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
       dismiss();
       return;
     }
+    const arriving = animation?.playState === 'running';
     returning = true;
     const style = getComputedStyle(frame);
     const start = { transform: style.transform === 'none' ? basePose : style.transform, opacity: style.opacity, offset: 0 };
@@ -144,12 +201,11 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     selected.sprite.getWorldPosition(source);
     selected.sprite.getWorldScale(size);
     dialog.setAttribute('data-returning', '');
-    animation = frame.animate([
-      start,
-      { transform: 'perspective(950px) translate3d(0px,-9px,-12px) rotateZ(-3deg) rotateY(10deg) scale(.91,.91)',
-        opacity: .96, offset: .23, easing: 'cubic-bezier(.64,.02,.75,.42)' },
-      { transform: pose(source, size, -12, 38, -20), opacity: .06, offset: 1 },
-    ], { duration: config.returnMs, fill: 'both' });
+    const finish = { transform: pose(source, size, -12, 38, -20), opacity: .06, offset: 1 };
+    const pullBack = { transform: 'perspective(950px) translate3d(0px,-9px,-12px) rotateZ(-3deg) rotateY(10deg) scale(.91,.91)',
+      opacity: .96, offset: .23, easing: 'cubic-bezier(.64,.02,.75,.42)' };
+    const frames = arriving ? [{ ...start, easing: 'ease-in-out' }, finish] : [start, pullBack, finish];
+    animation = frame.animate(frames, { duration: config.returnMs, fill: 'both' });
     animation.finished.then(dismiss, () => {});
   }
 
@@ -159,6 +215,7 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     animation = undefined;
     selected = undefined;
     returning = false;
+    openedWithPinch = false;
     dialog.removeAttribute('data-returning');
     preview.removeAttribute('src');
     photos.lift();
@@ -182,13 +239,11 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     if (!dialog.open) restorePhoto();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !orbit) return;
-    removeOrbit();
-    photos.lift();
-    requestFrame();
+    if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    cancelOrbit();
   });
   canvas.addEventListener('pointermove', (event) => {
     canvas.style.cursor = photos.pick(event.clientX, event.clientY, canvas, camera) ? 'zoom-in' : '';
   });
-  return { pick, pickNearest, update, get orbiting() { return Boolean(orbit); } };
+  return { pick, pickNearest, releasePinch, cancelOrbit, update, get orbiting() { return Boolean(orbit); } };
 }

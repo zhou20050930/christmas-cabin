@@ -7,13 +7,15 @@ import { fileURLToPath } from 'node:url';
 const tree = new URL('../../christmas-tree/', import.meta.url);
 const requireTree = createRequire(new URL('package.json', tree));
 const { build } = requireTree('esbuild');
-const [template, oldOutput, css, hotspotCss, backdrop, stockingSource, license, config, script] = await Promise.all([
+const [template, oldOutput, css, hotspotCss, backdrop, stockingSource, wechat, alipay, license, config, script] = await Promise.all([
   readFile(new URL('src/index.html', tree), 'utf8'),
   readFile(new URL('dist/index.html', tree), 'utf8'),
   readFile(new URL('./cabin.css', import.meta.url), 'utf8'),
   readFile(new URL('./hotspots.css', import.meta.url), 'utf8'),
   readFile(new URL('./cabin-clean.webp', import.meta.url)),
   readFile(new URL('./cabin.webp', import.meta.url)),
+  readFile(new URL('./author-wechat.jpg', import.meta.url)),
+  readFile(new URL('./author-alipay.jpg', import.meta.url)),
   readFile(new URL('licenses/mediapipe.txt', tree), 'utf8'),
   readFile(new URL('./animation-config.json', import.meta.url), 'utf8'),
   build({
@@ -46,9 +48,11 @@ const roomFront = '<svg id="foreground-props" class="cabin-layer" viewBox="0 0 1
   '\n        <div id="room-front-effects" class="cabin-layer" aria-hidden="true"></div>' +
   '\n        <div class="cabin-edge-light" aria-hidden="true"></div>' +
   '\n        <div id="hotspot-overlay"></div>' +
-  '\n        <button id="egg-launcher" class="secondary-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="H" hidden>彩蛋清单</button>' +
-  '\n        <button id="cabin-mode" class="cabin-mode secondary-button" type="button" aria-pressed="false" hidden>开启互动</button>' +
-  '\n        <button id="view-reset" class="cabin-reset secondary-button" type="button" hidden>重置视角</button>' +
+  '\n        <div id="cabin-room-actions">' +
+  '\n          <button id="egg-launcher" class="secondary-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="H" hidden>彩蛋清单</button>' +
+  '\n          <button id="cabin-mode" class="cabin-mode secondary-button" type="button" aria-pressed="false" hidden>开启互动</button>' +
+  '\n          <button id="view-reset" class="cabin-reset secondary-button" type="button" hidden>重置视角</button>' +
+  '\n        </div>' +
   '\n        <nav id="cabin-scene-nav" aria-label="场景切换" hidden>' +
   '\n          <button id="cabin-scene-nearer" class="secondary-button" type="button" hidden></button>' +
   '\n          <span id="cabin-scene-name" aria-live="polite"></span>' +
@@ -58,6 +62,8 @@ const roomFront = '<svg id="foreground-props" class="cabin-layer" viewBox="0 0 1
   '\n        <p id="cabin-outdoor-hint" role="status" hidden></p>' +
   '\n        <div id="cabin-scene-dissolve" aria-hidden="true" inert hidden></div>';
 const bundle = script.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const authorPage = 'https://afdian.com/a/zhou20050930';
+const authorEmail = 'zhou20261209@163.com';
 
 let result = replace(template, '<title>Merry Christmas</title>', '<title>圣诞小屋</title>');
 result = replace(result, 'content="#060807"', 'content="#28160f"');
@@ -73,8 +79,8 @@ result = replace(result, greeting, roomFront + '\n        <h1 id="scene-title" c
 result = replace(result, '分享圣诞树</h2>', '分享圣诞小屋</h2>');
 result = replace(result, '<p id="share-status" class="resource-status" role="status"></p>', `
           <p id="share-status" class="resource-status" role="status"></p>
-          <a class="asset-button secondary-button share-button cabin-sponsor" href="https://afdian.com/a/zhou20050930"
-            target="_blank" rel="noopener noreferrer">赞助作者</a>`);
+          <button id="cabin-author" class="asset-button secondary-button share-button" type="button"
+            aria-haspopup="dialog" aria-controls="author-dialog">赞助/联系作者</button>`);
 const treeSizeField = '<div class="range-field">\n            <div class="range-heading"><label for="tree-size">';
 const brightness = Math.round(animationConfig.lighting.backgroundBrightness * 100);
 result = replace(result, treeSizeField, `<div class="range-field">
@@ -92,6 +98,35 @@ result = replace(result, '<dialog id="photo-dialog"', `
       <progress id="egg-progress" aria-label="彩蛋发现进度"></progress>
       <ul id="egg-categories"></ul>
       <label class="egg-sound"><input type="checkbox" id="egg-sound"> 播放彩蛋音效</label>
+    </dialog>
+    <dialog id="author-dialog" aria-labelledby="author-title">
+      <header class="author-header">
+        <h2 id="author-title">赞助/联系作者</h2>
+        <form method="dialog"><button class="secondary-button" type="submit" autofocus>关闭</button></form>
+      </header>
+      <div class="author-switch" role="group" aria-label="作者菜单">
+        <button class="secondary-button" type="button" aria-controls="author-sponsor" aria-pressed="true">赞助作者</button>
+        <button class="secondary-button" type="button" aria-controls="author-contact" aria-pressed="false">联系作者</button>
+      </div>
+      <section id="author-sponsor" aria-label="赞助作者">
+        <a class="secondary-button author-link" href="${authorPage}" target="_blank" rel="noopener noreferrer">通过爱发电赞助</a>
+        <div class="author-codes">
+          <figure>
+            <figcaption>微信收款码</figcaption>
+            <img src="data:image/jpeg;base64,${wechat.toString('base64')}" width="1832" height="2320" alt="用微信扫一扫赞助作者">
+          </figure>
+          <figure>
+            <figcaption>支付宝收款码</figcaption>
+            <img src="data:image/jpeg;base64,${alipay.toString('base64')}" width="787" height="993" alt="用支付宝扫一扫赞助作者">
+          </figure>
+        </div>
+      </section>
+      <section id="author-contact" aria-label="联系作者" hidden>
+        <ul class="author-contacts">
+          <li><a href="${authorPage}" target="_blank" rel="noopener noreferrer">爱发电主页</a></li>
+          <li><a href="mailto:${authorEmail}">${authorEmail}</a></li>
+        </ul>
+      </section>
     </dialog>
     <dialog id="photo-dialog"`);
 result = replace(result, '<!-- styles -->', oldStyles + '\n    <style>\n' + css + '\n' + hotspotCss + '\n    </style>');

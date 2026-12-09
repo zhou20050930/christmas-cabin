@@ -62,7 +62,7 @@ function soundPlayer() {
 
 export function mountHotspots(cabin, config, preference, requestFrame, treeSweep) {
   const overlay = document.querySelector('#hotspot-overlay');
-  const bottomControls = cabin.querySelectorAll('#cabin-scene-nav, .controls > button, .gesture-panel');
+  const hintControls = cabin.querySelectorAll('#cabin-scene-nav, .controls > button, .gesture-panel, #cabin-room-actions > button');
   const dialog = document.querySelector('#egg-dialog');
   const launcher = document.querySelector('#egg-launcher');
   const sound = document.querySelector('#egg-sound');
@@ -168,7 +168,7 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
 
   function toggleDialog() {
     if (dialog.open) dialog.close();
-    else if (!document.querySelector('#photo-dialog').open) {
+    else if (!document.querySelector('dialog[open]')) {
       if (pointingAt) setHover(pointingAt, false);
       dialog.showModal();
     }
@@ -195,7 +195,7 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     if (spot.space === 'tree' || spot.feedback === 'fire') requestFrame();
   }
 
-  function belowBubble(spot, center) {
+  function placeBubble(spot) {
     const gap = 4;
     const bottom = spot.top + spot.height;
     const half = bubble.offsetWidth * .5;
@@ -203,24 +203,29 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     const minX = half + 8;
     const maxX = overlayWidth - minX;
     const maxY = Math.max(8, overlayHeight - height - 4);
-    const firstY = clamp(bottom + 7, 8, maxY);
+    const center = clamp(spot.left + spot.width * .5, minX, maxX);
+    const aboveY = spot.top - height - 7;
+    const preferBelow = spot.hintBelow || aboveY < 8;
+    const firstY = clamp(preferBelow ? bottom + 7 : aboveY, 8, maxY);
     const bounds = overlay.getBoundingClientRect();
-    const obstacles = [...bottomControls].flatMap((control) => {
+    const obstacles = [...hintControls].flatMap((control) => {
       const rect = control.getBoundingClientRect();
       if (!rect.width || !rect.height) return [];
       return [{ left: rect.left - bounds.left, right: rect.right - bounds.left,
         top: rect.top - bounds.top, bottom: rect.bottom - bounds.top }];
     });
     if (spot.hintLidBounds) obstacles.push(spot.hintLidBounds);
-    if (firstY < bottom + gap) obstacles.push({ left: spot.left, right: spot.left + spot.width, top: spot.top, bottom });
-    const rows = [firstY, ...obstacles.map((rect) => rect.bottom + gap).filter((y) => y > firstY && y <= maxY)];
+    obstacles.push({ left: spot.left, right: spot.left + spot.width, top: spot.top, bottom });
+    const rows = [firstY, ...obstacles.flatMap((rect) => [rect.top - height - gap, rect.bottom + gap])];
     let best = { x: center, y: firstY };
     let bestDistance = Infinity;
     for (const y of rows) {
+      if (y < 8 || y > maxY) continue;
       const crossing = obstacles.filter((rect) => rect.top < y + height + gap && rect.bottom > y - gap + .1);
       const columns = [center, ...crossing.flatMap((rect) => [rect.left - half - gap, rect.right + half + gap])];
+      const onPreferredSide = preferBelow ? y + .1 >= bottom + gap : y + height <= spot.top - gap + .1;
       for (const x of columns) {
-        const distance = Math.abs(x - center) + .65 * (y - firstY);
+        const distance = Math.abs(x - center) + .65 * Math.abs(y - firstY) + (onPreferredSide ? 0 : overlayHeight);
         if (x < minX || x > maxX || distance >= bestDistance) continue;
         if (crossing.some((rect) => x + half + gap > rect.left + .1 && x - half - gap < rect.right - .1)) continue;
         best = { x, y };
@@ -232,11 +237,8 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
 
   function moveBubble() {
     if (!bubbleAt || bubble.hidden) return;
-    const { left, top, width, height, button } = bubbleAt;
-    bubble.style.visibility = button.hidden ? 'hidden' : 'visible';
-    const center = clamp(left + width * .5, bubble.halfWidth, overlayWidth - bubble.halfWidth);
-    const { x, y } = bubbleAt.hintBelow ? belowBubble(bubbleAt, center)
-      : { x: center, y: Math.max(30, top > 58 ? top - 7 : top + height + 39) };
+    bubble.style.visibility = bubbleAt.button.hidden ? 'hidden' : 'visible';
+    const { x, y } = placeBubble(bubbleAt);
     bubble.style.left = x + 'px';
     bubble.style.top = y + 'px';
   }
@@ -247,7 +249,6 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     bubble.toggleAttribute('data-below', Boolean(spot.hintBelow));
     bubble.hidden = false;
     bubbleAt = spot;
-    bubble.halfWidth = bubble.offsetWidth * .5 + 8;
     moveBubble();
     bubbleTimer = setTimeout(() => { bubble.hidden = true; bubbleAt = undefined; }, config.hintMs);
   }

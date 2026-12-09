@@ -80,6 +80,7 @@
 .hotspot-bubble {
   position: absolute;
   z-index: 5;
+  width: max-content;
   max-width: calc(100% - 16px);
   padding: 6px 10px;
   border: 1px solid #edbe7e9e;
@@ -88,13 +89,12 @@
   color: #fff1d4;
   font: 500 .8rem/1.35 system-ui, sans-serif;
   text-align: center;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   box-shadow: 0 4px 17px #120c0975;
-  transform: translate(-50%, -100%);
+  transform: translateX(-50%);
 }
 .hotspot-bubble[data-below] {
   padding: 3px 8px;
-  transform: translateX(-50%);
 }
 
 .hotspot-particle {
@@ -131,12 +131,29 @@
   0%, 100% { opacity: .38; }
   45% { opacity: 1; }
 }
+.reward-candy-body { filter: drop-shadow(0 0 2.7px #fda26d9c); }
+.reward-candy-ray { animation: reward-candy-ray var(--reward-time) ease-out both; }
+@keyframes reward-candy-ray {
+  0% { opacity: 0; transform: translateY(5px); }
+  19% { opacity: 1; transform: translateY(0); }
+  59% { opacity: .62; }
+  100% { opacity: 0; transform: translateY(-5px); }
+}
+.reward-candy-sugar { animation: reward-candy-sugar calc(var(--reward-time) * .84) var(--sugar-delay) ease-in-out both; }
+@keyframes reward-candy-sugar {
+  0% { opacity: 0; transform: translateY(3px); }
+  21% { opacity: .95; }
+  45% { opacity: .38; }
+  63% { opacity: .86; }
+  100% { opacity: 0; transform: translateY(-5px); }
+}
+.reward-candy-gloss { animation: reward-candy-gloss 1.2s .28s ease-in-out 2 alternate; }
+@keyframes reward-candy-gloss {
+  from { opacity: .3; }
+  to { opacity: .95; }
+}
 
 #egg-launcher {
-  position: absolute;
-  z-index: 7;
-  top: var(--edge);
-  right: calc(var(--edge) + 100px);
   min-width: 0;
   min-height: 40px;
   padding-inline: 12px;
@@ -144,7 +161,6 @@
   border-color: #e6b87e69;
   color: #f0d3aa;
 }
-.cabin-shell[data-interactive] #egg-launcher { right: calc(var(--edge) + 132px); }
 
 #egg-dialog {
   box-sizing: border-box;
@@ -176,7 +192,8 @@
 .egg-sound input { accent-color: #eab16f; }
 
 @media (prefers-reduced-motion: reduce) {
-  .reward-star-face, .reward-star-orbit-glint, .reward-star-ray { animation: none; }
+  .reward-star-face, .reward-star-orbit-glint, .reward-star-ray,
+  .reward-candy-ray, .reward-candy-sugar, .reward-candy-gloss { animation: none; }
   .prop-art, .candle-light, .candle-cover, .sock-swing { transition: none; }
   .cabin-shell[data-running] .candle-light > ellipse { animation: none; }
   [data-hot-hover] > .prop-art, [data-hot-hover] .candle-light, [data-hot-hover] .sock-swing { scale: 1; }

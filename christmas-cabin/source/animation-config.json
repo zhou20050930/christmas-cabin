@@ -39,6 +39,7 @@
     "hintMs": 1550,
     "rewardStarMs": 7000,
     "rewardStarFadeStartMs": 4000,
+    "rewardLollipopMs": 3400,
     "windowPreviewMs": 1800,
     "sound": true,
     "durations": {

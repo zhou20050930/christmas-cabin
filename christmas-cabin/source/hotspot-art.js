@@ -42,6 +42,53 @@ export function rewardStarArt(id) {
   ${starRays}`;
 }
 
+const candySpiral = Array.from({ length: 97 }, (_, index) => {
+  const fraction = index / 96;
+  const radius = .48 + 7.12 * fraction;
+  const angle = -.66 + Math.PI * 4.45 * fraction;
+  const x = (Math.cos(angle) * radius).toFixed(2);
+  const y = (Math.sin(angle) * radius).toFixed(2);
+  return (index ? 'L' : 'M') + x + ' ' + y;
+}).join('');
+
+const candyRays = [[-83, 21], [-45, 18], [-11, 23], [32, 20], [79, 22], [119, 19], [148, 21], [228, 20]].map(([angle, tip], index) =>
+  `<g transform="rotate(${angle})"><path class="reward-candy-ray" d="M-.62-11Q-.4-15 .28-${tip}Q.34-15 .58-11Q0-10-.62-11Z"
+    fill="${index % 3 ? '#ffc272' : '#fff3c6'}"/></g>`).join('');
+
+const sugarGrains = [
+  [-95, 13, .63], [-66, 20, .47], [-39, 25, .55], [-21, 15, .71], [9, 25, .57], [40, 16, .81], [58, 24, .63],
+  [93, 17, .57], [121, 25, .67], [141, 14, .62], [162, 21, .62], [198, 19, .57], [246, 24, .51], [268, 16, .70],
+].map(([angle, radius, size], index) =>
+  `<g transform="rotate(${angle})"><circle class="reward-candy-sugar" cy="-${radius}" r="${size}"
+    style="--sugar-delay:${65 + (index * 71) % 365}ms" fill="${['#fff1bc', '#ffb9c3', '#ffd489'][index % 3]}"/></g>`).join('');
+
+export function rewardLollipopArt(id) {
+  const candy = 'reward-candy-' + id;
+  const light = 'reward-candy-light-' + id;
+  return `<defs>
+    <linearGradient id="${candy}" x1=".18" y1="0" x2=".83" y2="1">
+      <stop stop-color="#ffb7a2"/><stop offset=".46" stop-color="#f46f7c"/><stop offset="1" stop-color="#bd3b59"/>
+    </linearGradient>
+    <radialGradient id="${light}">
+      <stop stop-color="#ffd398" stop-opacity=".58"/><stop offset=".62" stop-color="#fba16e" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#ffac64" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(0 -4.2)">
+    <circle r="17" fill="url(#${light})"/>
+    ${candyRays}${sugarGrains}
+    <g class="reward-candy-body">
+      <path d="M-1.25 6Q0 4.8 1.25 6V18.8Q.2 19.8-1.25 18.8Z" fill="#edcc97" stroke="#a76354" stroke-width=".48"/>
+      <path d="M-.5 7V18.6" fill="none" stroke="#fff0cc" stroke-width=".52" stroke-linecap="round"/>
+      <circle r="8.65" fill="url(#${candy})" stroke="#ffd4ad" stroke-width=".58"/>
+      <path d="${candySpiral}" fill="none" stroke="#aa3453" stroke-width="1.7" stroke-linecap="round" opacity=".47"/>
+      <path d="${candySpiral}" fill="none" stroke="#ffedc9" stroke-width="1.15" stroke-linecap="round"/>
+      <path class="reward-candy-gloss" d="M-7.25-2.9Q-6.5-5.6-3.75-7" fill="none" stroke="#fff2d5"
+        stroke-width="1" stroke-linecap="round"/>
+    </g>
+  </g>`;
+}
+
 export function giftCharm(index) {
   const marks = [
     '<path d="' + star + '" fill="#ffd57e"/>',

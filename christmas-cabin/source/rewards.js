@@ -1,11 +1,11 @@
-import { rewardStarArt } from './hotspot-art.js';
+import { rewardLollipopArt, rewardStarArt } from './hotspot-art.js';
 import { launchConfetti } from './confetti.js';
 
 const types = ['star', 'ribbons', 'lollipop'];
 const messages = {
   star: '一颗发光的小星星弹了出来。',
   ribbons: '飞出了彩带和五彩纸片。',
-  lollipop: '掉出了一根棒棒糖。',
+  lollipop: '蹦出了一根亮晶晶的棒棒糖。',
 };
 
 export function assignRewards(spots) {
@@ -31,27 +31,26 @@ function particle(plane, variant, art, size, x, y) {
   return item;
 }
 
-function transient(item, frames, duration) {
-  if (!duration) {
-    setTimeout(() => item.remove(), 650);
-    return;
-  }
-  item.animate(frames, { duration, fill: 'both', easing: 'cubic-bezier(.18,.55,.38,1)' })
-    .finished.then(() => item.remove(), () => item.remove());
+function playReward(spot, item, frames, duration) {
+  spot.rewardNode?.remove();
+  spot.rewardNode = item;
+  const remove = () => {
+    item.remove();
+    if (spot.rewardNode === item) delete spot.rewardNode;
+  };
+  item.animate(frames, { duration, fill: 'both' }).finished.then(remove, remove);
 }
 
-export function revealReward(spot, plane, duration, { rewardStarMs, rewardStarFadeStartMs = 4000 }) {
+export function revealReward(spot, plane, duration, { rewardStarMs, rewardStarFadeStartMs = 4000, rewardLollipopMs = 3400 }) {
   const [left, top, width, height] = spot.hit;
   const gift = spot.type === 'gift';
-  const x = left + width * (gift ? .43 : .45);
-  const y = top + height * (gift ? .19 : .78);
   const size = Math.min(34, width * .56, height * .62);
   const variant = spot.reward;
   if (variant === 'star') {
-    spot.rewardNode?.remove();
+    const x = left + width * (gift ? .43 : .45);
+    const y = top + height * (gift ? .19 : .78);
     const dy = gift ? -33 : 17;
     const item = particle(plane, variant, rewardStarArt(spot.id), size * 1.16, x, y + dy);
-    spot.rewardNode = item;
     const visible = { opacity: 1, transform: 'translateY(0) scale(1)' };
     const fadeStart = Math.max(0, Math.min(rewardStarFadeStartMs, rewardStarMs));
     const frames = duration ? [
@@ -59,26 +58,29 @@ export function revealReward(spot, plane, duration, { rewardStarMs, rewardStarFa
       { ...visible, offset: Math.min(duration * .55, 340, fadeStart) / rewardStarMs },
     ] : [visible];
     frames.push({ ...visible, offset: fadeStart / rewardStarMs }, { ...visible, opacity: 0, offset: 1 });
-    const remove = () => {
-      item.remove();
-      if (spot.rewardNode === item) delete spot.rewardNode;
-    };
-    item.animate(frames, { duration: rewardStarMs, fill: 'both' }).finished.then(remove, remove);
+    playReward(spot, item, frames, rewardStarMs);
   }
   if (variant === 'ribbons') {
     launchConfetti(spot, plane, duration);
   }
   if (variant === 'lollipop') {
-    const art = '<path d="M0 1V11" stroke="#f2d9a5" stroke-width="2" stroke-linecap="round"/>' +
-      '<circle cy="-4" r="7" fill="#ef746e" stroke="#ffceb3" stroke-width="1"/>' +
-      '<path d="M5-5Q3-10-2-8Q-7-6-4-2Q0 2 3-2Q4-6 0-6Q-2-6-2-4" fill="none" stroke="#ffeace" stroke-width="1.5" stroke-linecap="round"/>';
-    transient(particle(plane, variant, art, size, x, y), [
-      { opacity: 0, transform: 'translateY(-5px) scale(.5)' },
-      { opacity: 1, transform: 'translate(-7px,-24px) rotate(-25deg)', offset: .27 },
-      { opacity: 1, transform: 'translate(13px,36px) rotate(95deg)', offset: .73 },
-      { opacity: .83, transform: 'translate(24px,28px) rotate(120deg)', offset: .85 },
-      { opacity: 0, transform: 'translate(29px,44px) rotate(153deg)' },
-    ], duration ? duration + 420 : 0);
+    const openingX = left + width * (gift ? .5 : .67);
+    const openingY = top + height * (gift ? .12 : .11);
+    const lift = gift ? 71 : 103;
+    const side = gift && openingX < 800 ? -1 : 1;
+    const pose = (dx, dy, tilt, scale = 1) => 'translate(' + dx * side + 'px,' + dy + 'px) rotate(' +
+      tilt * side + 'deg) scale(' + scale + ')';
+    const item = particle(plane, variant, rewardLollipopArt(spot.id), size * 1.32, openingX, openingY);
+    item.style.setProperty('--reward-time', rewardLollipopMs + 'ms');
+    const rest = { opacity: 1, transform: pose(16, (gift ? -.68 : -.87) * lift, 8) };
+    const frames = duration ? [
+      { opacity: 0, transform: pose(0, 0, -8, .28), easing: 'cubic-bezier(.18,.72,.26,1)' },
+      { opacity: 1, transform: pose(9, -lift, -16, 1.08), offset: .17, easing: 'ease-in-out' },
+      { opacity: 1, transform: pose(17, -.84 * lift, 12), offset: .39, easing: 'ease-in-out' },
+      { opacity: 1, transform: pose(24, -.72 * lift, -4), offset: .64, easing: 'ease-in' },
+      { opacity: 0, transform: pose(38, -.31 * lift, 21, .88) },
+    ] : [rest, { ...rest, offset: .64 }, { ...rest, opacity: 0 }];
+    playReward(spot, item, frames, rewardLollipopMs);
   }
   return messages[variant];
 }

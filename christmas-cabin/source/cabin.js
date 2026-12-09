@@ -11,6 +11,7 @@ import { addCabinDecorations } from './tree-decor.js';
 import { mountHotspots } from './hotspots.js';
 import { mountPhotoFlight } from './photo-flight.js';
 import { mountExterior } from './exterior.js';
+import { mountAuthorMenu } from './author-menu.js';
 
 const turn = Math.PI * 2;
 const clamp = THREE.MathUtils.clamp;
@@ -162,7 +163,11 @@ function start() {
   const exterior = mountExterior({ root: cabin, canvas, renderer, preference, roomView: view, viewport,
     effects: hotspots.effects, playSound: hotspots.playSound, schedule,
     renderRoom(now) { drawAtmosphere(now); render(now); },
-    onSwitch() { projectionDirty = true; previousFrame = nextTreePaint = nextRoomPaint = 0; },
+    onSwitch() {
+      projectionDirty = true;
+      previousFrame = nextTreePaint = nextRoomPaint = 0;
+      if (exterior.stage) photoFlight.cancelOrbit();
+    },
   });
   shadow.hidden = false;
   const scene = new THREE.Scene();
@@ -438,13 +443,15 @@ function start() {
     if (raycaster.intersectObject(greenery, false).length || raycaster.intersectObject(star.children[0], false).length) sweepTree();
   });
 
-  setupGestures(setScattered, rotateTree, Boolean(software), photoFlight.pickNearest);
+  setupGestures(setScattered, rotateTree, Boolean(software),
+    (point) => exterior.stage ? undefined : photoFlight.pickNearest(point), photoFlight.releasePinch);
   setupPhotoUploads(photos, schedule, shared.photos);
   const music = setupMusic(shared.music);
   bindRange('particle-density', (value) => { setDensity(value / 100); schedule(); });
   bindRange('snow-speed', (value) => { snowSpeed = config.snow.speed * value / 100; }, (value) => (value / 100).toFixed(1) + '×');
   bindRange('tree-size', (value) => { treeSize = value; projectionDirty = true; schedule(); });
   setupPanel();
+  mountAuthorMenu();
   setupSharing(template, photos, music, cabinRanges);
   modeButton.addEventListener('click', () => setMode(!interactive));
   motion.addEventListener('click', () => setPaused(!paused));
