@@ -1,0 +1,5 @@
+node_modules/
+/christmas-cabin/index.html
+.env*
+*.log
+*.zip

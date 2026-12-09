@@ -1,0 +1,107 @@
+import { createRequire } from 'node:module';
+import { readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// 复用第 5 版已经包含的控件样式和手势模型，最终产物仍是一个离线 HTML。
+const tree = new URL('../../christmas-tree/', import.meta.url);
+const requireTree = createRequire(new URL('package.json', tree));
+const { build } = requireTree('esbuild');
+const [template, oldOutput, css, hotspotCss, backdrop, stockingSource, license, config, script] = await Promise.all([
+  readFile(new URL('src/index.html', tree), 'utf8'),
+  readFile(new URL('dist/index.html', tree), 'utf8'),
+  readFile(new URL('./cabin.css', import.meta.url), 'utf8'),
+  readFile(new URL('./hotspots.css', import.meta.url), 'utf8'),
+  readFile(new URL('./cabin-clean.webp', import.meta.url)),
+  readFile(new URL('./cabin.webp', import.meta.url)),
+  readFile(new URL('licenses/mediapipe.txt', tree), 'utf8'),
+  readFile(new URL('./animation-config.json', import.meta.url), 'utf8'),
+  build({
+    entryPoints: [fileURLToPath(new URL('./cabin.js', import.meta.url))],
+    nodePaths: [fileURLToPath(new URL('node_modules', tree))],
+    write: false, bundle: true, minify: false, format: 'iife', target: 'es2022',
+    loader: { '.webp': 'dataurl' },
+    legalComments: 'inline',
+  }),
+]);
+
+const oldStyles = oldOutput.match(/(<style>[\s\S]*?<\/style>)/)?.[1];
+const model = oldOutput.match(/<script type="application\/json" id="local-gesture-assets">[\s\S]*?<\/script>/)?.[0];
+if (!oldStyles || !model) throw new Error('缺少第 5 版单文件中的样式或手势模型。');
+const animationConfig = JSON.parse(config);
+
+function replace(html, marker, replacement) {
+  if (!html.includes(marker)) throw new Error('模板缺少定位符 ' + marker);
+  return html.replace(marker, () => replacement);
+}
+
+const roomPicture = '<img id="room-picture" class="cabin-layer" alt="" src="data:image/webp;base64,' +
+  backdrop.toString('base64') + '">';
+const roomLayers = roomPicture +
+  '\n        <img id="stocking-source" alt="" hidden src="data:image/webp;base64,' + stockingSource.toString('base64') + '">' +
+  '\n        <div id="room-back-effects" class="cabin-layer" aria-hidden="true"></div>' +
+  '\n        <svg id="background-props" class="cabin-layer" viewBox="0 0 1600 900" aria-hidden="true"></svg>' +
+  '\n        <div id="tree-contact-shadow" aria-hidden="true" hidden></div>';
+const roomFront = '<svg id="foreground-props" class="cabin-layer" viewBox="0 0 1600 900" aria-hidden="true"></svg>' +
+  '\n        <div id="room-front-effects" class="cabin-layer" aria-hidden="true"></div>' +
+  '\n        <div class="cabin-edge-light" aria-hidden="true"></div>' +
+  '\n        <div id="hotspot-overlay"></div>' +
+  '\n        <button id="egg-launcher" class="secondary-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="H" hidden>彩蛋清单</button>' +
+  '\n        <button id="cabin-mode" class="cabin-mode secondary-button" type="button" aria-pressed="false" hidden>开启互动</button>' +
+  '\n        <button id="view-reset" class="cabin-reset secondary-button" type="button" hidden>重置视角</button>' +
+  '\n        <nav id="cabin-scene-nav" aria-label="场景切换" hidden>' +
+  '\n          <button id="cabin-scene-nearer" class="secondary-button" type="button" hidden></button>' +
+  '\n          <span id="cabin-scene-name" aria-live="polite"></span>' +
+  '\n          <button id="cabin-scene-farther" class="secondary-button" type="button" hidden></button>' +
+  '\n        </nav>' +
+  '\n        <p id="cabin-scene-instructions" hidden></p>' +
+  '\n        <p id="cabin-outdoor-hint" role="status" hidden></p>' +
+  '\n        <div id="cabin-scene-dissolve" aria-hidden="true" inert hidden></div>';
+const bundle = script.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+
+let result = replace(template, '<title>Merry Christmas</title>', '<title>圣诞小屋</title>');
+result = replace(result, 'content="#060807"', 'content="#28160f"');
+result = replace(result, '用照片和音乐装点圣诞树，挥手旋转，把装点好的树分享为一个 HTML 文件。',
+  '暖色第一视角圣诞小屋，保留离线圣诞树互动、相框和分享。');
+result = replace(result, 'class="experience relative isolate"', 'class="experience cabin-shell relative isolate" data-cabin-stage="0"');
+result = replace(result, '<div class="scene-frame pointer-events-none absolute" aria-hidden="true"></div>', '');
+result = replace(result, '<canvas id="scene"', roomLayers + '\n        <canvas id="scene"');
+result = replace(result, '暗夜星空下的三维圣诞树，可用照片替换部分灯饰', '暖色圣诞小屋中央的常青圣诞树，壁炉边挂着针织圣诞袜');
+const greeting = result.match(/<header class="greeting[\s\S]*?<\/header>/)?.[0];
+if (!greeting) throw new Error('模板缺少原来的场景标题。');
+result = replace(result, greeting, roomFront + '\n        <h1 id="scene-title" class="sr-only">圣诞小屋</h1>');
+result = replace(result, '分享圣诞树</h2>', '分享圣诞小屋</h2>');
+result = replace(result, '<p id="share-status" class="resource-status" role="status"></p>', `
+          <p id="share-status" class="resource-status" role="status"></p>
+          <a class="asset-button secondary-button share-button cabin-sponsor" href="https://afdian.com/a/zhou20050930"
+            target="_blank" rel="noopener noreferrer">赞助作者</a>`);
+const treeSizeField = '<div class="range-field">\n            <div class="range-heading"><label for="tree-size">';
+const brightness = Math.round(animationConfig.lighting.backgroundBrightness * 100);
+result = replace(result, treeSizeField, `<div class="range-field">
+            <div class="range-heading"><label for="background-brightness">背景亮度</label><output id="background-brightness-value" for="background-brightness">${brightness}%</output></div>
+            <input id="background-brightness" type="range" min="25" max="125" value="${brightness}" step="1">
+          </div>
+          ${treeSizeField}`);
+result = replace(result, '<dialog id="photo-dialog"', `
+    <dialog id="egg-dialog" aria-labelledby="egg-title">
+      <header class="egg-header">
+        <h2 id="egg-title">圣诞小屋彩蛋</h2>
+        <button id="egg-close" class="secondary-button" type="button" autofocus>关闭</button>
+      </header>
+      <p id="egg-summary"></p>
+      <progress id="egg-progress" aria-label="彩蛋发现进度"></progress>
+      <ul id="egg-categories"></ul>
+      <label class="egg-sound"><input type="checkbox" id="egg-sound"> 播放彩蛋音效</label>
+    </dialog>
+    <dialog id="photo-dialog"`);
+result = replace(result, '<!-- styles -->', oldStyles + '\n    <style>\n' + css + '\n' + hotspotCss + '\n    </style>');
+result = replace(result, '<!-- gesture license -->', '<!-- ' + license.replaceAll('--', '- -') + ' -->');
+const configBlock = '<script type="application/json" id="cabin-animation-config">\n' +
+  JSON.stringify(animationConfig, null, 2).replaceAll('<', '\\u003c') + '\n</script>';
+result = replace(result, '<!-- scene -->', configBlock + '\n<script>\n' + bundle + '</script>');
+result = replace(result, '<!-- gesture assets -->', model);
+
+const output = process.argv[2]
+  ? resolve(process.argv[2])
+  : new URL('../index.html', import.meta.url);
+await writeFile(output, result, 'utf8');

@@ -1,0 +1,56 @@
+{
+  "autoplay": true,
+  "snow": {
+    "speed": 1,
+    "far": { "count": 69, "radius": [0.6, 1.45], "fall": [16, 30], "drift": 8, "opacity": [0.35, 0.68] },
+    "near": { "count": 29, "radius": [1.55, 3.15], "fall": [8, 14], "drift": 13, "opacity": [0.45, 0.85] }
+  },
+  "dust": { "count": 17, "radius": [1.5, 3.15], "rise": [2, 5], "drift": 16, "opacity": 0.46 },
+  "fire": {
+    "speed": 1,
+    "flicker": [0.81, 1.73, 3.27],
+    "sway": 10,
+    "height": 1,
+    "flameOpacity": 0.94,
+    "glowIntensity": 0.68,
+    "glowBreathing": 0.43,
+    "embers": 9
+  },
+  "wallLights": { "period": 4.4, "groups": 6, "min": 0.43, "max": 1 },
+  "treeLights": { "period": 4.9, "groups": 7, "min": 0.48, "max": 1, "particlePulse": 0.40 },
+  "star": { "period": 2.35, "glowIntensity": 0.82, "pulse": 0.31 },
+  "treeSparkles": {
+    "count": 309, "starCount": 63, "accentCount": 48,
+    "softwareCount": 186, "softwareStarCount": 38, "softwareAccentCount": 29,
+    "sweepMs": 1560, "brightness": 0.78, "sweepGain": 2
+  },
+  "photoFlight": { "orbitMs": 2350, "arrivalMs": 660, "returnMs": 430 },
+  "steam": { "count": 4, "lifetime": 4.8, "rise": 78, "drift": 12, "opacity": 0.68 },
+  "musicBox": { "period": 9.8, "depth": 3.6 },
+  "lighting": {
+    "ambientColor": "#f1d7bb", "ambientIntensity": 0.91, "keyIntensity": 1.76, "fireResponse": 2.05,
+    "windowRim": 1.27, "moonSpill": 0.87, "bulbBounce": 2.4, "shadowOpacity": 0.78, "backgroundBrightness": 0.78
+  },
+  "interaction": { "spin": 0.13, "spinWithPhotos": 0.24 },
+  "hotspots": {
+    "hoverScale": 1.09,
+    "hoverDelay": 480,
+    "cooldown": 240,
+    "hintMs": 1550,
+    "rewardStarMs": 7000,
+    "rewardStarFadeStartMs": 4000,
+    "windowPreviewMs": 1800,
+    "sound": true,
+    "durations": {
+      "gift": 780, "bauble": 820, "candy": 640, "stocking": 870, "fire": 440, "candle": 320,
+      "bell": 780, "treeLights": 10000, "music": 1680, "cookie": 720, "snowman": 1450, "cocoa": 1220,
+      "pinecone": 680, "bow": 740, "book": 950, "stitch": 720, "window": 4200
+    }
+  },
+  "quality": {
+    "roomFps": 60,
+    "desktop": { "maxDpr": 1.65, "pixels": 2450000, "fps": 60 },
+    "touch": { "maxDpr": 1.20, "pixels": 1180000, "fps": 60 },
+    "software": { "maxDpr": 1, "pixels": 460000, "fps": 15, "interactiveFps": 24, "needlesPerBranch": 10 }
+  }
+}
