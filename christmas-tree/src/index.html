@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#060807">
+    <meta name="description" content="用照片和音乐装点圣诞树，挥手旋转，把装点好的树分享为一个 HTML 文件。">
+    <title>Merry Christmas</title>
+    <!-- styles -->
+  </head>
+  <body>
+    <main class="experience relative isolate">
+      <div class="scene-frame pointer-events-none absolute" aria-hidden="true"></div>
+      <section class="card relative overflow-hidden" aria-labelledby="scene-title">
+        <canvas id="scene" class="absolute inset-0 block size-full" role="img"
+          aria-label="暗夜星空下的三维圣诞树，可用照片替换部分灯饰"></canvas>
+
+        <header class="greeting pointer-events-none absolute inset-x-0 text-center" lang="en">
+          <div class="crest mx-auto flex items-center justify-center" aria-hidden="true"><span></span></div>
+          <h1 id="scene-title" class="title">Merry <em>Christmas</em></h1>
+        </header>
+
+        <p id="scene-status" class="scene-status absolute inset-x-0 text-center" role="status" hidden></p>
+        <noscript><p class="scene-status absolute inset-x-0 text-center">启用 JavaScript 后即可观看圣诞树。</p></noscript>
+
+        <footer class="controls pointer-events-none absolute grid items-end">
+          <button id="panel-toggle" class="panel-toggle secondary-button pointer-events-auto" type="button" aria-controls="tree-panel" aria-expanded="false" hidden>参数面板</button>
+          <button id="motion" class="motion secondary-button pointer-events-auto" type="button" hidden>
+            <span class="motion-icon" aria-hidden="true"></span>
+            <span id="motion-label">暂停动画</span>
+          </button>
+          <div class="gesture-panel pointer-events-auto" hidden>
+            <p id="gesture-status" class="gesture-status" role="status"></p>
+            <button id="gesture" class="gesture inline-flex items-center justify-center gap-2.5 rounded-full" type="button" aria-pressed="false" aria-describedby="gesture-status">
+              <span class="gesture-icon" aria-hidden="true"></span>
+              <span id="gesture-label">启用手势</span>
+            </button>
+          </div>
+        </footer>
+        <video id="gesture-video" class="sr-only" muted playsinline aria-hidden="true"></video>
+      </section>
+
+      <aside id="tree-panel" class="sidebar" aria-label="圣诞树控制面板" hidden>
+        <section class="panel" aria-labelledby="interaction-title">
+          <h2 id="interaction-title" class="panel-title">交互中控</h2>
+          <div class="range-field">
+            <div class="range-heading"><label for="particle-density">粒子数量</label><output id="particle-density-value" for="particle-density">100%</output></div>
+            <input id="particle-density" type="range" min="30" max="100" value="100" step="5">
+          </div>
+          <div class="range-field">
+            <div class="range-heading"><label for="snow-speed">雪花速度</label><output id="snow-speed-value" for="snow-speed">1.0×</output></div>
+            <input id="snow-speed" type="range" min="0" max="240" value="100" step="10">
+          </div>
+          <div class="range-field">
+            <div class="range-heading"><label for="tree-size">圣诞树大小</label><output id="tree-size-value" for="tree-size">100%</output></div>
+            <input id="tree-size" type="range" min="60" max="115" value="100" step="5">
+          </div>
+        </section>
+
+        <section id="resources" class="panel resources" aria-labelledby="resources-title" tabindex="-1" hidden>
+          <div class="panel-header flex items-center justify-between gap-2">
+            <h2 id="resources-title" class="panel-title">资源管理</h2>
+            <button id="clear-photos" class="clear-photos" type="button" hidden>清空照片</button>
+          </div>
+          <div class="asset-actions grid grid-cols-2 gap-2">
+            <input id="photo-input" type="file" accept="image/*" multiple hidden>
+            <input id="music-input" type="file" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg,.opus" hidden>
+            <button id="upload-photos" class="asset-button secondary-button" type="button" aria-describedby="photo-status">上传照片</button>
+            <button id="upload-music" class="asset-button secondary-button" type="button" aria-describedby="music-status">上传音乐</button>
+          </div>
+          <p id="photo-status" class="resource-status" role="status"></p>
+          <p id="music-status" class="resource-status" role="status"></p>
+          <div id="music-player" class="music-player" hidden>
+            <div class="track-row flex items-center gap-2">
+              <button id="music-toggle" class="music-toggle" type="button" aria-label="播放音乐"><span aria-hidden="true" class="player-symbol"></span></button>
+              <span id="track-name" class="track-name"></span>
+            </div>
+            <div class="range-field">
+              <div class="range-heading"><label for="music-volume">音量</label><output id="music-volume-value" for="music-volume">65%</output></div>
+              <input id="music-volume" type="range" min="0" max="100" value="65" step="1">
+            </div>
+          </div>
+          <audio id="music-audio" preload="metadata"></audio>
+        </section>
+
+        <section class="panel" aria-labelledby="share-title">
+          <h2 id="share-title" class="panel-title">分享圣诞树</h2>
+          <button id="share-tree" class="asset-button share-button secondary-button" type="button" aria-describedby="share-hint">导出分享 HTML</button>
+          <p id="share-hint" class="resource-status">文件包含当前参数及已添加的照片和音乐。</p>
+          <p id="share-status" class="resource-status" role="status"></p>
+        </section>
+      </aside>
+    </main>
+
+    <dialog id="photo-dialog" class="photo-dialog" aria-label="查看照片">
+      <div class="photo-frame">
+        <span class="photo-sprig" aria-hidden="true"><i></i></span>
+        <span class="photo-sprig" aria-hidden="true"><i></i></span>
+        <span class="photo-star" aria-hidden="true"></span>
+        <img id="photo-preview" alt="">
+        <button id="close-photo" class="close-photo" type="button" aria-label="关闭照片" autofocus>×</button>
+      </div>
+    </dialog>
+    <!-- gesture license -->
+    <script type="application/json" id="shared-tree-data"></script>
+    <!-- scene -->
+    <!-- gesture assets -->
+  </body>
+</html>

@@ -1,0 +1,245 @@
+.cabin-shell {
+  --edge: clamp(15px, 2.7vw, 45px);
+  --cabin-controls-bottom: max(12px, env(safe-area-inset-bottom));
+  --cabin-room-nav-bottom: calc(var(--cabin-controls-bottom) + 52px);
+  --cabin-panel-bottom: calc(var(--cabin-room-nav-bottom) + 46px);
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 47%, #44271b, #21130e 80%);
+}
+
+.cabin-shell .card { isolation: isolate; }
+
+.cabin-shell :is(button:not(.hotspot-hit), .cabin-sponsor),
+:is(#egg-dialog, #photo-dialog) button { scale: .75; }
+.cabin-shell .panel-toggle { transform-origin: left bottom; }
+.cabin-shell .motion { transform-origin: center bottom; }
+.cabin-shell .gesture { transform-origin: right bottom; }
+:is(#cabin-mode, #view-reset, #egg-launcher, #close-photo) { transform-origin: right top; }
+#cabin-scene-nav button { transform-origin: center bottom; }
+.cabin-sponsor { margin-top: 2px; text-decoration: none; }
+
+.cabin-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1600px;
+  height: 900px;
+  max-width: none;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+#room-picture { z-index: 0; object-fit: fill; filter: brightness(var(--cabin-backdrop-light, 1)); }
+.background-prop { filter: brightness(var(--cabin-decor-light, 1)); }
+.sock-texture { filter: brightness(var(--cabin-backdrop-light, 1)); }
+#room-back-effects, #background-props, #tree-contact-shadow { z-index: 1; }
+.cabin-shell #scene { z-index: 2; }
+#foreground-props, #room-front-effects { z-index: 3; }
+
+.room-effect { position: absolute; display: block; }
+.fire-spill {
+  left: -124px;
+  top: 398px;
+  width: 668px;
+  height: 520px;
+  background:
+    radial-gradient(ellipse 15% 25% at 42% 50%, #ff9c4c9e, #ff85203b 50%, #ff852000 100%),
+    radial-gradient(ellipse 32% 16% at 43% 62%, #ffbf7964, #e56a2320 56%, #e96a2300 100%),
+    radial-gradient(ellipse 32% 20% at 56% 79%, #ffa9557e, #f18b3644 42%, #ef68241c 70%, #ef682400 100%),
+    radial-gradient(ellipse 24% 26% at 34% 52%, #eb66394a, #cf633710 50%, #cf633700 100%);
+  opacity: 0;
+  will-change: opacity;
+}
+.fire-spill-right { left: -33px; }
+
+#tree-contact-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 465px;
+  height: 109px;
+  pointer-events: none;
+  transform-origin: 0 0;
+  background:
+    radial-gradient(ellipse 43% 47% at 53% 54%, rgb(24 9 5 / calc(.72 * var(--shadow-opacity))) 3%, #18090555 38%, #18090500 100%),
+    radial-gradient(ellipse 19% 21% at 50% 54%, #100704bc 0%, #10070465 52%, #10070400 100%);
+}
+
+#tree-contact-shadow::before, #tree-contact-shadow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+#tree-contact-shadow::before {
+  opacity: var(--fire-shadow, 0);
+  background: radial-gradient(ellipse 43% 27% at 64% 59%, #17090596, #17090544 54%, #17090500 100%);
+  transform: skewX(-17deg) translateX(12px);
+}
+
+#tree-contact-shadow::after {
+  opacity: var(--tree-bounce, 0);
+  background:
+    radial-gradient(ellipse 17% 19% at 24% 66%, #ffb84f45, #ed91300c 54%, #ed913000 100%),
+    radial-gradient(ellipse 13% 16% at 64% 79%, #ffcf6c3a, #ffb54014 46%, #ffb54000 100%),
+    radial-gradient(ellipse 13% 16% at 85% 57%, #ffc56b38, #ffbc5b0f 53%, #ffbc5b00 100%);
+}
+
+.cabin-edge-light {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, #1b100e85, transparent 14%),
+    radial-gradient(ellipse at 51% 53%, transparent 64%, #20120c38);
+}
+
+.cabin-mode {
+  position: absolute;
+  z-index: 7;
+  top: var(--edge);
+  right: var(--edge);
+  min-width: auto;
+  min-height: 40px;
+  padding-inline: 15px;
+  color: #fae2bd;
+  background: #3a251bdc;
+  border-color: #e6b87e97;
+}
+
+.cabin-mode:hover:not(:disabled) { background: #513121; }
+.cabin-mode[aria-pressed="true"] { background: #3b2a22; border-color: #f1cb93; }
+
+.cabin-reset {
+  position: absolute;
+  z-index: 7;
+  top: calc(var(--edge) + 48px);
+  right: var(--edge);
+  min-width: auto;
+  min-height: 36px;
+  padding-inline: 13px;
+  background: #352319df;
+}
+
+.cabin-shell .controls {
+  z-index: 6;
+  bottom: var(--cabin-controls-bottom);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.cabin-shell .sidebar {
+  z-index: 9;
+  bottom: var(--cabin-panel-bottom);
+  max-height: calc(100% - var(--cabin-panel-bottom) - var(--edge));
+}
+.cabin-shell:not([data-interactive]) .controls > :not(.motion),
+.cabin-shell:not([data-interactive]) .sidebar,
+.cabin-shell:not([data-cabin-stage="0"]) .sidebar { display: none; }
+
+.cabin-shell:not([data-cabin-stage="0"]) .card > :is(.cabin-layer, #tree-contact-shadow, .cabin-edge-light,
+  #hotspot-overlay, #egg-launcher, #cabin-mode, #view-reset, .controls) { display: none; }
+.cabin-shell:not([data-cabin-stage="0"]) #scene { touch-action: none; cursor: grab; }
+.cabin-shell[data-cabin-dragging] #scene { cursor: grabbing; }
+
+#cabin-scene-nav {
+  position: absolute;
+  z-index: 7;
+  bottom: var(--cabin-controls-bottom);
+  left: var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #f8e5c9;
+  font-size: .83rem;
+}
+#cabin-scene-nav[hidden] { display: none; }
+.cabin-shell[data-cabin-stage="0"][data-interactive] #cabin-scene-nav { bottom: var(--cabin-room-nav-bottom); }
+#cabin-scene-nav .secondary-button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-color: #cfaa7c70;
+  background: #302219ee;
+}
+#cabin-scene-name {
+  padding-inline: 4px;
+  text-shadow: 0 1px 5px #070912, 0 1px 3px #070912;
+}
+#cabin-scene-instructions {
+  position: absolute;
+  z-index: 6;
+  left: var(--edge);
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 44px);
+  margin: 0;
+  color: #ebf1ff;
+  font-size: .78rem;
+  text-shadow: 0 1px 5px #070912, 0 1px 4px #070912;
+  pointer-events: none;
+}
+.cabin-shell:not([data-cabin-stage="0"]) #cabin-scene-nav .secondary-button {
+  border-color: #91abd372;
+  background: #19283eea;
+  color: #e7efff;
+}
+#cabin-outdoor-hint {
+  position: absolute;
+  z-index: 7;
+  margin: 0;
+  left: 50%;
+  top: var(--edge);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 7px 14px;
+  border: 1px solid #9cbff166;
+  border-radius: 19px;
+  background: #101e34dc;
+  color: #eff5ff;
+  text-align: center;
+  font-size: .86rem;
+  pointer-events: none;
+}
+#cabin-scene-dissolve {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+}
+#cabin-scene-dissolve[data-room="true"] { background: radial-gradient(ellipse at 50% 47%, #44271b, #21130e 80%); }
+.cabin-dissolve-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+}
+
+.cabin-shell .panel { border-color: #c4925abe; background: linear-gradient(155deg, #34261d, #201811 75%); }
+.cabin-shell .controls .secondary-button { background: #2d2018eb; }
+.cabin-shell .controls .secondary-button:hover { background: #422d20; }
+.cabin-shell .gesture-status { background: #332015; }
+.cabin-shell .scene-status { z-index: 8; }
+
+#photo-dialog[data-returning]::backdrop { animation: cabin-photo-return var(--photo-return-time) ease-out both; }
+@keyframes cabin-photo-return {
+  from { background: #030805dc; backdrop-filter: blur(7px); }
+  to { background: #03080500; backdrop-filter: blur(0); }
+}
+
+.cabin-bulb { animation: cabin-bulb var(--wall-light-period) var(--delay) ease-in-out infinite paused; }
+.cabin-shell[data-running] .cabin-bulb { animation-play-state: running; }
+
+@keyframes cabin-bulb {
+  0%, 100% { opacity: var(--wall-light-min); }
+  45% { opacity: var(--wall-light-max); }
+}
+
+@media (max-width: 820px) {
+  .cabin-shell { --edge: clamp(14px, 3.2vw, 27px); }
+  .cabin-shell .sidebar { max-height: min(610px, calc(100% - var(--cabin-panel-bottom) - var(--edge))); }
+}
