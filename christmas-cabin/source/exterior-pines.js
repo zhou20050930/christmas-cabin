@@ -185,7 +185,9 @@ export function makePineGrove(groups, distant) {
   return groupsOfTrees;
 }
 
-function makeSquirrel(form, { fur, back, belly, eyes, glint }) {
+function makeSquirrel(form, palette) {
+  const materials = Object.fromEntries(Object.entries(palette).map(([name, material]) => [name, material.clone()]));
+  const { fur, back, belly, eyes, glint } = materials;
   const squirrel = new THREE.Group();
   squirrel.name = '小松鼠';
   const torso = new THREE.Group();
@@ -221,18 +223,18 @@ function makeSquirrel(form, { fur, back, belly, eyes, glint }) {
   shape(tail, fur, [0, .387, -.335], [.118, .177, .133], -1.03);
   shape(tail, belly, [0, .440, -.469], [.075, .089, .086], -1.03);
   squirrel.visible = false;
-  return { squirrel, torso, feet, tail };
+  return { squirrel, torso, feet, tail, materials: Object.values(materials) };
 }
 
 function makePineCone() {
   const cone = new THREE.Group();
   cone.name = '松果';
   const scale = new THREE.SphereGeometry(1, 10, 7);
-  const core = new THREE.Mesh(scale, new THREE.MeshStandardMaterial({ color: 0x4e2d22, roughness: .88 }));
+  const core = new THREE.Mesh(scale, new THREE.MeshStandardMaterial({ color: 0x4e2d22, roughness: .88, alphaHash: true }));
   core.scale.set(.145, .263, .145);
   cone.add(core);
   const shades = [0x805032, 0xab673e, 0x905637].map((color) => new THREE.Color(color));
-  const scales = new THREE.InstancedMesh(scale, new THREE.MeshStandardMaterial({ roughness: .83 }), 38);
+  const scales = new THREE.InstancedMesh(scale, new THREE.MeshStandardMaterial({ roughness: .83, alphaHash: true }), 38);
   const bract = new THREE.Object3D();
   let index = 0;
   for (const [row, count] of [6, 8, 8, 7, 5, 4].entries()) {
@@ -254,15 +256,17 @@ function makePineCone() {
 }
 
 const pickupTiming = { down: .68, reach: 1.35, grab: 1.55, turned: 1.86, root: 2.59, end: 3.38 };
+const squirrelClimb = { start: 3.64, end: 4.65 };
+const branchReach = .28;
 
 export function makePineEasterEggs(scene, grove, floor, blockers, onConeReady) {
   const squirrelShape = new THREE.SphereGeometry(1, 18, 12);
   const squirrelMaterials = {
-    fur: new THREE.MeshStandardMaterial({ color: 0xac4c22, roughness: .94 }),
-    back: new THREE.MeshStandardMaterial({ color: 0x76361d, roughness: .92 }),
-    belly: new THREE.MeshStandardMaterial({ color: 0xf0cd9d, roughness: .86 }),
-    eyes: new THREE.MeshStandardMaterial({ color: 0x21121a, roughness: .35 }),
-    glint: new THREE.MeshBasicMaterial({ color: 0xecebf4 }),
+    fur: new THREE.MeshStandardMaterial({ color: 0xac4c22, roughness: .94, alphaHash: true }),
+    back: new THREE.MeshStandardMaterial({ color: 0x76361d, roughness: .92, alphaHash: true }),
+    belly: new THREE.MeshStandardMaterial({ color: 0xf0cd9d, roughness: .86, alphaHash: true }),
+    eyes: new THREE.MeshStandardMaterial({ color: 0x21121a, roughness: .35, alphaHash: true }),
+    glint: new THREE.MeshBasicMaterial({ color: 0xecebf4, alphaHash: true }),
   };
   const snowShape = new THREE.IcosahedronGeometry(1, 0);
   const snowMaterial = new THREE.MeshStandardMaterial({ color: 0xe5f0ff, roughness: .87 });
@@ -303,19 +307,27 @@ export function makePineEasterEggs(scene, grove, floor, blockers, onConeReady) {
   }
 
   function takeCone() {
-    if (freeCones.length) return freeCones.pop();
+    if (freeCones.length) {
+      const drop = freeCones.pop();
+      for (const material of drop.materials) material.opacity = 1;
+      return drop;
+    }
     const cone = conePrototype.clone();
+    const materials = cone.children.map((mesh) => {
+      mesh.material = mesh.material.clone();
+      return mesh.material;
+    });
     const hit = new THREE.Mesh(conePickShape, conePickMaterial);
     hit.scale.set(.48, .42, .48);
     cone.add(hit);
     coneLayer.add(cone);
-    return { cone, hit };
+    return { cone, hit, materials };
   }
 
-  function retireCone({ cone, hit }) {
+  function retireCone({ cone, hit, materials }) {
     cone.visible = false;
     delete hit.userData.pineSource;
-    freeCones.push({ cone, hit });
+    freeCones.push({ cone, hit, materials });
   }
 
   function start(tree, mini, now, reduced, camera) {
@@ -342,9 +354,11 @@ export function makePineEasterEggs(scene, grove, floor, blockers, onConeReady) {
     if (turn > Math.PI) turn -= tau;
     if (turn < -Math.PI) turn += tau;
     const facing = Math.atan2(eye.z - tree.z, eye.x - tree.x);
-    const action = { tree, mini, now, endsAt: now + (isSquirrel ? 4650 : 2450), reduced, ground: group.heightAt };
+    const action = { tree, mini, now, endsAt: now + (isSquirrel ? squirrelClimb.end * 1000 : 2450),
+      reduced, ground: group.heightAt };
     if (isSquirrel) {
-      Object.assign(action, { rig: takeSquirrel(), destination, fromAngle, turn, facing, camera });
+      const branchFacing = Math.atan2(eye.z - destination.z, eye.x - destination.x);
+      Object.assign(action, { rig: takeSquirrel(), destination, fromAngle, turn, facing, branchFacing, camera });
     } else {
       action.snow = takeSnow();
       action.chunks = Array.from({ length: chunkCount }, () => ({
@@ -429,7 +443,8 @@ export function makePineEasterEggs(scene, grove, floor, blockers, onConeReady) {
   }
 
   function drawPickup(pickup, age) {
-    const { tree, x, z, cone, ground, reduced, rig: { squirrel, torso, feet, tail } } = pickup;
+    const { tree, x, z, cone, ground, reduced, rig } = pickup;
+    const { squirrel, torso, feet, tail } = rig;
     const { down, reach, grab, turned, root, end } = pickupTiming;
     const heading = Math.atan2(x - tree.x, z - tree.z);
     const directionX = Math.sin(heading), directionZ = Math.cos(heading);
@@ -440,14 +455,19 @@ export function makePineEasterEggs(scene, grove, floor, blockers, onConeReady) {
     const upTrunk = smoothstep(age, root, end);
     const elevation = (downFromBranch + upTrunk) * tree.height * .64;
     const turn = smoothstep(age, grab, turned);
-    const px = lerp(tree.x + directionX * .24, x - directionX * .27, along);
-    const pz = lerp(tree.z + directionZ * .24, z - directionZ * .27, along);
+    // Stay near the canopy edge while fading, then tuck in among the branches.
+    const trunkOffset = lerp(.24, tree.height * branchReach, runBack * (1 - upTrunk ** 3));
+    const px = lerp(tree.x + directionX * trunkOffset, x - directionX * .27, along);
+    const pz = lerp(tree.z + directionZ * trunkOffset, z - directionZ * .27, along);
     const stride = 4 * (runOut * (1 - runOut) + runBack * (1 - runBack));
     const hop = reduced ? 0 : Math.abs(Math.sin(age * 25)) * .095 * stride;
     squirrel.visible = true;
     squirrel.scale.setScalar(1.13);
     squirrel.position.set(px, ground(px, pz) + .02 + hop + elevation, pz);
     squirrel.rotation.y = heading + turn * Math.PI;
+    const opacity = 1 - upTrunk;
+    for (const material of rig.materials) material.opacity = opacity;
+    for (const material of pickup.materials) material.opacity = opacity;
     const lean = smoothstep(age, reach - .10, grab) * (1 - smoothstep(age, grab, turned));
     torso.rotation.x = .48 * (1 - smoothstep(age, down - .16, down)) - .81 * smoothstep(age, root, root + .18) + .32 * lean;
     tail.rotation.x = reduced ? 0 : Math.sin(age * 15) * .17;
@@ -495,7 +515,9 @@ export function makePineEasterEggs(scene, grove, floor, blockers, onConeReady) {
     squirrel.visible = true;
     const delta = mini ? .78 : 1;
     squirrel.scale.setScalar(delta * 1.13);
-    const run = clamp((age - .8) / 2.84, 0, 1);
+    const run = clamp((age - .8) / (squirrelClimb.start - .8), 0, 1);
+    const climb = smoothstep(age, squirrelClimb.start, squirrelClimb.end);
+    for (const material of rig.materials) material.opacity = 1 - climb;
     const angle = action.fromAngle + action.turn * run;
     const distance = lerp(Math.hypot(tree.x, tree.z), Math.hypot(destination.x, destination.z), run);
     let x = Math.cos(angle) * distance;
@@ -505,18 +527,14 @@ export function makePineEasterEggs(scene, grove, floor, blockers, onConeReady) {
       z = tree.z + Math.sin(action.facing) * (.18 + age * .66) * delta;
     } else {
       const land = .708 * delta * (1 - run) ** 3;
-      x += Math.cos(action.facing) * land;
-      z += Math.sin(action.facing) * land;
+      const edge = destination.height * branchReach * smoothstep(run, .72, 1) * (1 - climb ** 3);
+      x += Math.cos(action.facing) * land + Math.cos(action.branchFacing) * edge;
+      z += Math.sin(action.facing) * land + Math.sin(action.branchFacing) * edge;
     }
     let y = ground(x, z) + .014;
     if (age < .8) y += tree.height * .52 * (1 - (age / .8) ** 2);
     else if (run < 1) y += Math.abs(Math.sin(age * 19)) * .12 * delta;
-    else {
-      const climb = smoothstep(age, 3.64, 4.65);
-      x += Math.cos(climb * 5.2 + action.facing) * .14 * (1 - climb * .35);
-      z += Math.sin(climb * 5.2 + action.facing) * .14 * (1 - climb * .35);
-      y += climb * destination.height * .72;
-    }
+    else y += climb * destination.height * .72;
     squirrel.position.set(x, y, z);
     squirrel.rotation.y = age < .8 ? Math.PI / 2 - action.facing : -angle + (action.turn < 0 ? Math.PI : 0);
     torso.rotation.x = age < .8 ? Math.sin(age * 4) * .59 : run >= 1 ? -.78 : 0;

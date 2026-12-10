@@ -23,9 +23,13 @@ function hitAction(target) {
 
 function makeSnow(scene) {
   const random = seededRandom(7129);
-  const count = 670;
+  const outdoorCount = 670;
+  const globeCount = 490;
+  const globeBurstCount = 250;
+  const count = Math.max(outdoorCount, globeCount + globeBurstCount);
   const positions = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
+  const extraFlakes = new Float32Array(count).fill(1, globeCount);
   const flakes = Array.from({ length: count }, (_, i) => {
     sizes[i] = .62 + random() * 1.28;
     return { angle: random() * tau, radius: Math.sqrt(random()), time: random(), speed: .072 + random() * .12 };
@@ -33,18 +37,21 @@ function makeSnow(scene) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
   geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+  geometry.setAttribute('extraFlake', new THREE.BufferAttribute(extraFlakes, 1));
   const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { dpr: { value: 1 } },
+    uniforms: { dpr: { value: 1 }, extraAlpha: { value: 1 } },
     vertexShader: `
       attribute float size;
+      attribute float extraFlake;
       uniform float dpr;
+      uniform float extraAlpha;
       varying float alpha;
       void main() {
         vec4 eye = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * eye;
         gl_PointSize = clamp(size * 37.0 / max(7.0, -eye.z), 1.0, 5.0) * dpr;
-        alpha = .37 + size * .25;
+        alpha = (.37 + size * .25) * mix(1.0, extraAlpha, extraFlake);
       }`,
     fragmentShader: `
       varying float alpha;
@@ -65,13 +72,15 @@ function makeSnow(scene) {
     lastTime = time;
     lastMini = mini;
     lastShake = shaking;
-    const visibleCount = mini ? 490 : count;
+    material.uniforms.extraAlpha.value = mini ? smoothstep(shaking, 0, .25) : 1;
+    const visibleCount = mini ? globeCount + (shaking > 0 ? globeBurstCount : 0) : outdoorCount;
     geometry.setDrawRange(0, visibleCount);
     for (let i = 0; i < visibleCount; i += 1) {
       const flake = flakes[i];
       const wrapped = ((time * flake.speed + flake.time) % 1 + 1) % 1;
       const angle = flake.angle + time * .025 + shaking * flake.radius;
-      const burst = mini && i < 250 ? shaking * (1.15 + 2.8 * flake.radius) : 0;
+      const lifted = mini && (i < globeBurstCount || i >= globeCount);
+      const burst = lifted ? shaking * (1.15 + 2.8 * flake.radius) : 0;
       const y = .13 + (1 - wrapped) * (mini ? 9.4 : 13.7) + burst * wrapped;
       const radius = mini ? Math.sqrt(Math.max(8, 7.9 ** 2 - (y - 3.55) ** 2)) * .90 : 28;
       positions[i * 3] = Math.cos(angle) * flake.radius * radius + Math.sin(time * .73 + flake.angle) * .19;
