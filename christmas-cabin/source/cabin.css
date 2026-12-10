@@ -260,7 +260,7 @@
 .author-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .author-codes figure { margin: 0; padding: 9px; border: 1px solid #c598604d; border-radius: 11px; background: #26191199; }
 .author-codes figcaption { margin-bottom: 8px; color: #f4d4a6; text-align: center; font-size: .875rem; }
-.author-codes img { display: block; width: 65%; height: auto; margin-inline: auto; border-radius: 5px; }
+.author-codes img { display: block; position: relative; inset-inline-start: 50%; transform: translateX(-50%); width: 101.4%; max-width: none; height: auto; border-radius: 5px; }
 .author-contacts { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
 .author-contacts a {
   display: block;

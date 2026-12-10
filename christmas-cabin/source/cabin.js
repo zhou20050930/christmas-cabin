@@ -466,7 +466,7 @@ function start() {
   modeButton.hidden = false;
   motion.hidden = false;
   resize();
-  setPaused(preference.matches || !config.autoplay);
+  setMode(true);
 }
 
 start();

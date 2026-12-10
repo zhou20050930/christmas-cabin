@@ -132,8 +132,7 @@ result = replace(result, '<dialog id="photo-dialog"', `
       </div>
       <section id="author-contact" aria-label="联系作者">
         <ul class="author-contacts">
-          <li><a href="mailto:${authorEmail}">联系作者定制特质化作品</a></li>
-          <li><a href="${authorPage}" target="_blank" rel="noopener noreferrer">爱发电主页</a></li>
+          <li><a href="${authorPage}" target="_blank" rel="noopener noreferrer">爱发电主页 · 联系作者获取定制化内容</a></li>
           <li><a href="mailto:${authorEmail}">${authorEmail}</a></li>
         </ul>
       </section>
