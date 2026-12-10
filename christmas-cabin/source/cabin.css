@@ -256,11 +256,11 @@
 #author-dialog .secondary-button:hover { background: #5d3927; }
 .author-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 16px; }
 #author-dialog .author-switch [aria-pressed="true"] { border-color: #e7bc7f; background: #64422d; color: #fff3da; }
-.author-link { margin-bottom: 12px; text-decoration: none; }
+.author-link { zoom: 1.25; max-width: 100%; margin-bottom: calc(12px / 1.25); text-align: center; text-decoration: none; }
 .author-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .author-codes figure { margin: 0; padding: 9px; border: 1px solid #c598604d; border-radius: 11px; background: #26191199; }
 .author-codes figcaption { margin-bottom: 8px; color: #f4d4a6; text-align: center; font-size: .875rem; }
-.author-codes img { display: block; width: 50%; height: auto; margin-inline: auto; border-radius: 5px; }
+.author-codes img { display: block; width: 65%; height: auto; margin-inline: auto; border-radius: 5px; }
 .author-contacts { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
 .author-contacts a {
   display: block;

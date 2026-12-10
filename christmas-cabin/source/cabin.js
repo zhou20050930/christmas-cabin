@@ -162,8 +162,10 @@ function start() {
   renderer.setClearColor(0x000000, 0);
   const exterior = mountExterior({ root: cabin, canvas, renderer, preference, roomView: view, viewport,
     effects: hotspots.effects, playSound: hotspots.playSound, discover: hotspots.discover, schedule,
+    isUndiscovered: hotspots.isUndiscovered,
     renderRoom(now) { drawAtmosphere(now); render(now); },
     onSwitch() {
+      hotspots.clearHints();
       projectionDirty = true;
       previousFrame = nextTreePaint = nextRoomPaint = 0;
       if (exterior.stage) photoFlight.cancelOrbit();

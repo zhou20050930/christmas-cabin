@@ -17,7 +17,7 @@ export function mountAuthorMenu() {
     choice.addEventListener('click', () => showSection(choice.getAttribute('aria-controls')));
   }
   launcher.addEventListener('click', () => {
-    showSection('author-sponsor');
+    showSection('author-contact');
     dialog.showModal();
   });
 }

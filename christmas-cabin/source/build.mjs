@@ -48,6 +48,7 @@ const roomFront = '<svg id="foreground-props" class="cabin-layer" viewBox="0 0 1
   '\n        <div id="room-front-effects" class="cabin-layer" aria-hidden="true"></div>' +
   '\n        <div class="cabin-edge-light" aria-hidden="true"></div>' +
   '\n        <div id="hotspot-overlay"></div>' +
+  '\n        <div id="egg-hint-markers" aria-hidden="true"></div>' +
   '\n        <div id="cabin-room-actions">' +
   '\n          <button id="egg-launcher" class="secondary-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="H" hidden>彩蛋清单</button>' +
   '\n          <button id="cabin-mode" class="cabin-mode secondary-button" type="button" aria-pressed="false" hidden>开启互动</button>' +
@@ -94,6 +95,7 @@ result = replace(result, '<dialog id="photo-dialog"', `
         <h2 id="egg-title">圣诞小屋彩蛋</h2>
         <button id="egg-close" class="secondary-button" type="button" autofocus>关闭</button>
       </header>
+      <p class="egg-shortcuts">清单关闭时按 <kbd>F</kbd>，短暂高亮当前场景中尚未发现且计入进度的彩蛋。<br>按 <kbd>H</kbd> 打开或关闭清单。</p>
       <p id="egg-summary"></p>
       <progress id="egg-progress" aria-label="彩蛋发现进度"></progress>
       <section class="egg-group" aria-labelledby="egg-room-title">
@@ -125,10 +127,17 @@ result = replace(result, '<dialog id="photo-dialog"', `
         <form method="dialog"><button class="secondary-button" type="submit" autofocus>关闭</button></form>
       </header>
       <div class="author-switch" role="group" aria-label="作者菜单">
-        <button class="secondary-button" type="button" aria-controls="author-sponsor" aria-pressed="true">赞助作者</button>
-        <button class="secondary-button" type="button" aria-controls="author-contact" aria-pressed="false">联系作者</button>
+        <button class="secondary-button" type="button" aria-controls="author-contact" aria-pressed="true">联系作者</button>
+        <button class="secondary-button" type="button" aria-controls="author-sponsor" aria-pressed="false">赞助作者</button>
       </div>
-      <section id="author-sponsor" aria-label="赞助作者">
+      <section id="author-contact" aria-label="联系作者">
+        <ul class="author-contacts">
+          <li><a href="mailto:${authorEmail}">联系作者定制特质化作品</a></li>
+          <li><a href="${authorPage}" target="_blank" rel="noopener noreferrer">爱发电主页</a></li>
+          <li><a href="mailto:${authorEmail}">${authorEmail}</a></li>
+        </ul>
+      </section>
+      <section id="author-sponsor" aria-label="赞助作者" hidden>
         <a class="secondary-button author-link" href="${authorPage}" target="_blank" rel="noopener noreferrer">通过爱发电赞助</a>
         <div class="author-codes">
           <figure>
@@ -140,12 +149,6 @@ result = replace(result, '<dialog id="photo-dialog"', `
             <img src="data:image/jpeg;base64,${alipay.toString('base64')}" width="787" height="993" alt="用支付宝扫一扫赞助作者">
           </figure>
         </div>
-      </section>
-      <section id="author-contact" aria-label="联系作者" hidden>
-        <ul class="author-contacts">
-          <li><a href="${authorPage}" target="_blank" rel="noopener noreferrer">爱发电主页</a></li>
-          <li><a href="mailto:${authorEmail}">${authorEmail}</a></li>
-        </ul>
       </section>
     </dialog>
     <dialog id="photo-dialog"`);

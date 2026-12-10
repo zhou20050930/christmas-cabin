@@ -15,6 +15,12 @@ const knockInterval = 1600;
 const dragThreshold = 6;
 const fireIsLit = (strength) => strength > .005;
 
+function hitAction(target) {
+  if (target?.userData.pineSource) return 'cone';
+  if (target?.userData.tree) return 'pine';
+  return target?.userData.action;
+}
+
 function makeSnow(scene) {
   const random = seededRandom(7129);
   const count = 670;
@@ -210,13 +216,14 @@ function createOutsideWorld(requestFrame, onConeReady) {
 const names = ['室内', '屋外', '水晶球'];
 
 export function mountExterior({ root, canvas, renderer, preference, roomView, viewport, effects, playSound, discover,
-  schedule, renderRoom, onSwitch }) {
+  isUndiscovered, schedule, renderRoom, onSwitch }) {
   const navigation = document.querySelector('#cabin-scene-nav');
   const nearer = document.querySelector('#cabin-scene-nearer');
   const farther = document.querySelector('#cabin-scene-farther');
   const current = document.querySelector('#cabin-scene-name');
   const controls = document.querySelector('#cabin-scene-instructions');
   const announcement = document.querySelector('#cabin-outdoor-hint');
+  const eggHints = document.querySelector('#egg-hint-markers');
   const dissolve = makeSceneDissolve(canvas);
   const ray = new THREE.Raycaster();
   const lastGroundRay = new THREE.Ray();
@@ -246,6 +253,7 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
   let sceneChangedDuringPress = false;
   let hoverPoint;
   let hintTimer;
+  let nextEggHintPaint = 0;
   const fireStrength = () => (effects.fireLeft + effects.fireRight) / 2;
 
   function updateNav() {
@@ -343,16 +351,19 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
     ray.setFromCamera(pointer, world.camera);
   }
 
-  function pick(mini) {
-    if (mini && ray.intersectObject(world.globe.winder.hit, false).length) return { action: 'wind' };
+  function pickTargets(mini) {
     const treePicks = world.landscape.pineGroves[mini ? 1 : 0].picks;
     const picks = [...world.cabin.picks, ...treePicks];
     if (!mini) picks.push(...world.pineEasterEggs.coneHits);
+    return picks;
+  }
+
+  function pick(mini, picks = pickTargets(mini)) {
+    if (mini && ray.intersectObject(world.globe.winder.hit, false).length) return { action: 'wind' };
     const objectHit = ray.intersectObjects(picks, false)[0];
     const target = objectHit?.object;
-    if (target?.userData.pineSource) return { action: 'cone', target };
-    if (target?.userData.tree) return { action: 'pine', target };
-    if (target && target.userData.action !== 'solid') return { action: target.userData.action, target };
+    const action = hitAction(target);
+    if (action && action !== 'solid') return { action, target };
     if (mini) {
       const { aurora, glass } = world.globe;
       const ribbon = ray.intersectObjects(aurora, false).find(({ distance, uv }) =>
@@ -371,6 +382,87 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
       groundHitOnPath = Boolean(pass && pass.z > 5.4 && pass.z < 13.1 && Math.abs(pass.x - pathCenter(pass.z)) < 2.45);
     }
     return groundHitOnPath ? { action: 'footprints' } : null;
+  }
+
+  function renderEggHints(mini, now) {
+    if (!root.hasAttribute('data-egg-hints') || transitioning) return;
+    if (!preference.matches && now < nextEggHintPaint) return;
+    nextEggHintPaint = now + 160;
+    const { camera, globe } = world;
+    const group = mini ? 'globe' : 'outside';
+    const picks = pickTargets(mini);
+    const bounds = canvas.getBoundingClientRect();
+    const markers = new Map();
+    const point = new THREE.Vector3();
+    const missing = (action) => !markers.has(action) && isUndiscovered(group, action);
+
+    // One marker per checklist entry, placed only where the normal scene picker can reach it.
+    function mark(action) {
+      const { x, y, z } = point.project(camera);
+      if (Math.abs(x) >= 1 || Math.abs(y) >= 1 || Math.abs(z) >= 1) return;
+      const left = (1 + x) * bounds.width / 2;
+      const top = (1 - y) * bounds.height / 2;
+      if (document.elementFromPoint(bounds.left + left, bounds.top + top) !== canvas) return;
+      pointer.set(x, y);
+      ray.setFromCamera(pointer, camera);
+      if (pick(mini, picks)?.action !== action) return;
+      const marker = document.createElement('span');
+      marker.className = 'egg-hint-marker';
+      marker.dataset.eggHint = action;
+      marker.style.left = left + 'px';
+      marker.style.top = top + 'px';
+      markers.set(action, marker);
+    }
+
+    for (const target of picks) {
+      const action = hitAction(target);
+      if (missing(action)) {
+        point.setFromMatrixPosition(target.matrixWorld);
+        mark(action);
+      }
+    }
+    if (!mini) {
+      for (const z of [8, 10, 6.5, 12]) {
+        if (!missing('footprints')) break;
+        const x = pathCenter(z);
+        point.set(x, terrainHeight(x, z), z);
+        mark('footprints');
+      }
+    } else {
+      if (missing('wind')) {
+        point.setFromMatrixPosition(globe.winder.hit.matrixWorld);
+        mark('wind');
+      }
+      for (const ribbon of globe.aurora) {
+        const positions = ribbon.geometry.attributes.position;
+        const columns = positions.count / 2;
+        for (const fraction of [.5, .33, .67, .17, .83]) {
+          if (!missing('aurora')) break;
+          const column = Math.floor(columns * fraction);
+          const lower = column + columns;
+          point.set(positions.getX(lower), THREE.MathUtils.lerp(positions.getY(lower), positions.getY(column), .3),
+            positions.getZ(lower)).applyMatrix4(ribbon.matrixWorld);
+          mark('aurora');
+        }
+      }
+      if (missing('snow') || missing('frost')) {
+        const center = new THREE.Vector3().setFromMatrixPosition(globe.glass.matrixWorld);
+        const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+        const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+        const radius = globe.glass.geometry.parameters.radius;
+        for (const [action, distances] of [['snow', [.45, .65, .24]], ['frost', [1.02, .98, .91]]]) {
+          for (const distance of distances) {
+            for (const angle of [.75, .25, .5, 0, .875, .125, .625, .375]) {
+              if (!missing(action)) break;
+              point.copy(center).addScaledVector(right, Math.cos(tau * angle) * distance * radius)
+                .addScaledVector(up, Math.sin(tau * angle) * distance * radius);
+              mark(action);
+            }
+          }
+        }
+      }
+    }
+    eggHints.replaceChildren(...markers.values());
   }
 
   function knock(view, group, now) {
@@ -601,6 +693,7 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
     const lightsMoving = cabin.updateLights(delta, hover?.target?.userData.window, preference.matches);
     const pineMoving = pineEasterEggs.update(now, mini);
     renderer.render(scene, camera);
+    renderEggHints(mini, now);
     return !preference.matches || view.zoom !== target || lightsMoving || walking < 14 || smokeMoving ||
       reducedShake || pineMoving || porchMoving || (mini && (windingMoving || frostAge < frostDuration));
   }

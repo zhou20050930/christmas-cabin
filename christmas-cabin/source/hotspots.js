@@ -6,6 +6,7 @@ import { assignRewards, revealReward } from './rewards.js';
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const burst = (progress) => progress < 1 ? Math.sin(Math.PI * progress) ** 1.4 : 0;
 const turns = (angles) => angles.map((angle) => ({ transform: 'rotate(' + angle + 'deg)' }));
+const decorativeTypes = new Set(['bauble', 'candy']);
 const sceneEggs = {
   outside: { knock: '敲门', window: '窗户', smoke: '烟囱', footprints: '脚印', pine: '松树', cone: '松果' },
   globe: { snow: '扬雪', wind: '上弦', aurora: '极光换色', frost: '玻璃结霜',
@@ -74,6 +75,7 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
   const summary = document.querySelector('#egg-summary');
   const meter = document.querySelector('#egg-progress');
   const categories = document.querySelector('#egg-categories');
+  const markers = document.querySelector('#egg-hint-markers');
   const layers = Object.fromEntries(['back', 'tree', 'front'].map((space) => {
     const layer = document.createElement('div');
     layer.className = 'hotspot-plane';
@@ -105,11 +107,13 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     const name = document.createElement('span');
     const count = document.createElement('span');
     name.textContent = label;
+    if (total === null) count.textContent = '不计入进度';
     row.append(name, count);
     list.append(row);
     return { count, total, found: 0 };
   }
-  const rows = Object.fromEntries(Object.entries(hotspotTypes).map(([type, label]) => [type, makeRow(categories, label, 0)]));
+  const rows = Object.fromEntries(Object.entries(hotspotTypes).map(([type, label]) =>
+    [type, makeRow(categories, label, decorativeTypes.has(type) ? null : 0)]));
   const sceneRows = Object.fromEntries(Object.entries(sceneEggs).map(([scene, eggs]) => {
     const list = document.querySelector('#egg-' + scene + '-list');
     return [scene, Object.fromEntries(Object.entries(eggs).map(([id, label]) => [id, makeRow(list, label, 1)]))];
@@ -128,6 +132,8 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     button.type = 'button';
     button.dataset.hotspot = definition.id;
     button.dataset.type = definition.type;
+    const counts = rows[definition.type].total !== null;
+    button.toggleAttribute('data-counts-progress', counts);
     button.dataset.shape = definition.shape ?? (tree ? 'oval' : '');
     button.setAttribute('aria-label', definition.label);
     if (definition.feedback === 'fire') button.setAttribute('aria-pressed', 'true');
@@ -141,7 +147,7 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
       ...definition, element, button, left: 0, top: 0, width: 0, height: 0,
       state: { triggered: false, start: -Infinity, duration: 0, nextAt: -Infinity, variant: false, hovered: false },
     };
-    rows[spot.type].total += 1;
+    if (counts) rows[spot.type].total += 1;
     layers[spot.space].append(button);
     button.addEventListener('click', (event) => {
       if (tree && event.detail && treeFrame.photoClick?.(event)) return;
@@ -176,6 +182,7 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
       let groupTotal = 0;
       let groupFound = 0;
       for (const row of group.rows) {
+        if (row.total === null) continue;
         row.count.textContent = '已触发 ' + row.found + ' · 未触发 ' + (row.total - row.found);
         groupTotal += row.total;
         groupFound += row.found;
@@ -194,12 +201,25 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     const row = sceneRows[scene][id];
     if (row.found) return;
     row.found = 1;
+    markers.querySelector(`[data-egg-hint="${id}"]`)?.remove();
     renderProgress();
+  }
+
+  function isUndiscovered(scene, id) {
+    return sceneRows[scene][id]?.found === 0;
+  }
+
+  let highlightTimer;
+  function clearHints() {
+    clearTimeout(highlightTimer);
+    cabin.removeAttribute('data-egg-hints');
+    markers.replaceChildren();
   }
 
   function toggleDialog() {
     if (dialog.open) dialog.close();
     else if (!document.querySelector('dialog[open]')) {
+      clearHints();
       if (pointingAt) setHover(pointingAt, false);
       dialog.showModal();
     }
@@ -207,10 +227,19 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
   launcher.addEventListener('click', toggleDialog);
   document.querySelector('#egg-close').addEventListener('click', () => dialog.close());
   document.addEventListener('keydown', (event) => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented ||
-      event.key.toLowerCase() !== 'h' || event.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-    event.preventDefault();
-    toggleDialog();
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || event.isComposing ||
+      event.target.isContentEditable || event.target.closest?.('input, textarea, select')) return;
+    const key = event.key.toLowerCase();
+    if (key === 'h') {
+      event.preventDefault();
+      toggleDialog();
+    } else if (key === 'f' && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      clearTimeout(highlightTimer);
+      cabin.setAttribute('data-egg-hints', '');
+      highlightTimer = setTimeout(clearHints, 6000);
+      requestFrame();
+    }
   });
 
   function setHover(spot, value) {
@@ -433,8 +462,11 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     if (!state.triggered) {
       state.triggered = true;
       spot.button.dataset.triggered = 'true';
-      rows[spot.type].found += 1;
-      renderProgress();
+      const row = rows[spot.type];
+      if (row.total !== null) {
+        row.found += 1;
+        renderProgress();
+      }
     }
     if (state.duration) {
       active.add(spot);
@@ -567,5 +599,6 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     return true;
   }
 
-  return { spots, effects, attachTree, layoutRoom, layoutTree, pickTreeLights, playSound, discover, update };
+  return { spots, effects, attachTree, layoutRoom, layoutTree, pickTreeLights, playSound, discover,
+    isUndiscovered, clearHints, update };
 }

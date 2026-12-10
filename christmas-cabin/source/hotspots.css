@@ -44,6 +44,21 @@
   box-shadow: inset 0 0 0 2px #ffdeb192;
 }
 .hotspot-hit[data-type="fire"]:hover { background: radial-gradient(ellipse, #ffbd6b28, transparent 70%); }
+.cabin-shell[data-egg-hints] .hotspot-hit[data-counts-progress]:not([data-triggered]) {
+  background: radial-gradient(ellipse, #ffdf7040, #ffc35499);
+  box-shadow: inset 0 0 0 2px #fff0a6, 0 0 10px #ffcb68;
+}
+#egg-hint-markers { position: absolute; z-index: 5; inset: 0; pointer-events: none; }
+.egg-hint-marker {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #fff0a6;
+  border-radius: 50%;
+  background: #ffcf5729;
+  box-shadow: 0 0 0 1px #44271b, 0 0 12px #ffcb68;
+  transform: translate(-50%, -50%);
+}
 
 .prop-art, .prop-motion, .candle-light, .gift-lid, .gift-ribbon, .book-cover {
   transform-box: fill-box;
@@ -180,6 +195,8 @@
 #egg-dialog .secondary-button { min-height: 33px; min-width: 0; padding-inline: 12px; background: #492c20; }
 .egg-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .egg-header h2 { margin: 0; font-size: 1.15rem; }
+.egg-shortcuts { margin: 12px 0; padding: 8px 10px; border-radius: 8px; background: #573825; }
+.egg-shortcuts kbd { padding: 0 5px; border: 1px solid #d6a775; border-radius: 4px; color: #fff0ae; }
 #egg-summary { margin: 12px 0 5px; }
 #egg-progress { appearance: none; display: block; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 12px; background: #513624; }
 #egg-progress::-webkit-progress-bar { background: #513624; }
