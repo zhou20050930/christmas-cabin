@@ -185,9 +185,12 @@
 #egg-progress::-webkit-progress-bar { background: #513624; }
 #egg-progress::-webkit-progress-value { background: #ebb56e; }
 #egg-progress::-moz-progress-bar { background: #ebb56e; }
-#egg-categories { margin-block: 13px 12px; padding: 0; list-style: none; }
-#egg-categories li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #e1ad7329; }
-#egg-categories li span:last-child { color: #f6cb95; font-variant-numeric: tabular-nums; }
+.egg-group { margin-block: 13px 12px; }
+.egg-group-heading, .egg-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.egg-group-heading h3 { margin: 0; font-size: 1rem; }
+.egg-group-heading span, .egg-list li span:last-child { color: #f6cb95; font-variant-numeric: tabular-nums; }
+.egg-list { margin: 4px 0 0; padding: 0; list-style: none; }
+.egg-list li { padding: 5px 0; border-bottom: 1px solid #e1ad7329; }
 .egg-sound { display: flex; align-items: center; gap: 7px; }
 .egg-sound input { accent-color: #eab16f; }
 

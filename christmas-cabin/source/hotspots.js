@@ -6,6 +6,11 @@ import { assignRewards, revealReward } from './rewards.js';
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const burst = (progress) => progress < 1 ? Math.sin(Math.PI * progress) ** 1.4 : 0;
 const turns = (angles) => angles.map((angle) => ({ transform: 'rotate(' + angle + 'deg)' }));
+const sceneEggs = {
+  outside: { knock: '敲门', window: '窗户', smoke: '烟囱', footprints: '脚印', pine: '松树', cone: '松果' },
+  globe: { snow: '扬雪', wind: '上弦', aurora: '极光换色', frost: '玻璃结霜',
+    window: '球内点窗', knock: '敲门', smoke: '烟囱', pine: '松树' },
+};
 const lidAtRest = 'translate(var(--lid-slide), var(--lid-fall)) rotate(0deg)';
 const lidDrop = [
   { transform: 'translate(0, 0) rotate(0deg)', easing: 'ease-out' },
@@ -95,14 +100,23 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
   let overlayWidth = 1;
   let overlayHeight = 1;
 
-  const rows = Object.fromEntries(Object.entries(hotspotTypes).map(([type, label]) => {
+  function makeRow(list, label, total) {
     const row = document.createElement('li');
     const name = document.createElement('span');
     const count = document.createElement('span');
     name.textContent = label;
     row.append(name, count);
-    categories.append(row);
-    return [type, { count, total: 0, found: 0 }];
+    list.append(row);
+    return { count, total, found: 0 };
+  }
+  const rows = Object.fromEntries(Object.entries(hotspotTypes).map(([type, label]) => [type, makeRow(categories, label, 0)]));
+  const sceneRows = Object.fromEntries(Object.entries(sceneEggs).map(([scene, eggs]) => {
+    const list = document.querySelector('#egg-' + scene + '-list');
+    return [scene, Object.fromEntries(Object.entries(eggs).map(([id, label]) => [id, makeRow(list, label, 1)]))];
+  }));
+  const progressGroups = Object.entries({ room: rows, ...sceneRows }).map(([scene, groupRows]) => ({
+    count: document.querySelector('#egg-' + scene + '-count'),
+    rows: Object.values(groupRows),
   }));
   const hotspots = hotspotDefinitions.map((definition) => {
     const tree = definition.space === 'tree';
@@ -149,22 +163,39 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
   assignRewards(hotspots);
   const spots = new Map(hotspots.map((spot) => [spot.id, spot]));
   const treeLights = spots.get('tree-lights');
-  let found = 0;
   sound.checked = config.sound;
   sound.addEventListener('change', () => melody.mute(!sound.checked));
-  meter.max = spots.size;
   launcher.hidden = false;
   cabin.style.setProperty('--hot-hover-scale', config.hoverScale);
   cabin.style.setProperty('--hot-candle-duration', config.durations.candle + 'ms');
 
   function renderProgress() {
-    meter.value = found;
-    summary.textContent = '已触发 ' + found + ' / ' + spots.size + '　未触发 ' + (spots.size - found);
-    for (const { count, total, found } of Object.values(rows)) {
-      count.textContent = '已触发 ' + found + ' · 未触发 ' + (total - found);
+    let total = 0;
+    let found = 0;
+    for (const group of progressGroups) {
+      let groupTotal = 0;
+      let groupFound = 0;
+      for (const row of group.rows) {
+        row.count.textContent = '已触发 ' + row.found + ' · 未触发 ' + (row.total - row.found);
+        groupTotal += row.total;
+        groupFound += row.found;
+      }
+      group.count.textContent = '已触发 ' + groupFound + ' / ' + groupTotal;
+      total += groupTotal;
+      found += groupFound;
     }
+    meter.max = total;
+    meter.value = found;
+    summary.textContent = '已触发 ' + found + ' / ' + total + '　未触发 ' + (total - found);
   }
   renderProgress();
+
+  function discover(scene, id) {
+    const row = sceneRows[scene][id];
+    if (row.found) return;
+    row.found = 1;
+    renderProgress();
+  }
 
   function toggleDialog() {
     if (dialog.open) dialog.close();
@@ -402,7 +433,6 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     if (!state.triggered) {
       state.triggered = true;
       spot.button.dataset.triggered = 'true';
-      found += 1;
       rows[spot.type].found += 1;
       renderProgress();
     }
@@ -537,5 +567,5 @@ export function mountHotspots(cabin, config, preference, requestFrame, treeSweep
     return true;
   }
 
-  return { spots, effects, attachTree, layoutRoom, layoutTree, pickTreeLights, playSound, update };
+  return { spots, effects, attachTree, layoutRoom, layoutTree, pickTreeLights, playSound, discover, update };
 }

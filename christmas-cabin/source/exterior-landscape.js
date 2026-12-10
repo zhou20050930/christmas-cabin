@@ -11,6 +11,11 @@ export function seededRandom(seed) {
 }
 
 const tau = 2 * Math.PI;
+const auroraPalettes = [
+  { name: '薄荷蓝', colors: [0x51fbc8, 0x76ccff, 0xb496fa] },
+  { name: '玫瑰紫', colors: [0xfcb1ff, 0xec79e8, 0x8a89ff] },
+  { name: '暖金色', colors: [0xffdb7e, 0xff9d58, 0xef738d] },
+];
 
 export function glowTexture(size, paint) {
   const canvas = document.createElement('canvas');
@@ -266,18 +271,37 @@ export function makeCrystalGlobe(scene) {
   const globeGeometry = new THREE.SphereGeometry(radius, 80, 48, 0, tau, 0, cap);
   const glass = new THREE.Mesh(globeGeometry, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.FrontSide,
+    uniforms: { frost: { value: 0 } },
     vertexShader: `
       varying vec3 viewNormal;
       varying vec3 viewPosition;
+      varying vec3 glassPoint;
       void main() {
+        glassPoint = normalize(position);
         viewNormal = normalize(normalMatrix * normal);
         vec4 eye = modelViewMatrix * vec4(position, 1.0);
         viewPosition = -eye.xyz;
         gl_Position = projectionMatrix * eye;
       }`,
     fragmentShader: `
+      uniform float frost;
       varying vec3 viewNormal;
       varying vec3 viewPosition;
+      varying vec3 glassPoint;
+      float grain(vec3 cell) {
+        vec3 p = fract(cell * .3183099 + vec3(.11, .37, .23)) * 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+      }
+      float noise(vec3 p) {
+        vec3 i = floor(p);
+        vec3 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float low = mix(mix(grain(i), grain(i + vec3(1,0,0)), f.x),
+          mix(grain(i + vec3(0,1,0)), grain(i + vec3(1,1,0)), f.x), f.y);
+        float high = mix(mix(grain(i + vec3(0,0,1)), grain(i + vec3(1,0,1)), f.x),
+          mix(grain(i + vec3(0,1,1)), grain(i + vec3(1,1,1)), f.x), f.y);
+        return mix(low, high, f.z);
+      }
       void main() {
         vec3 n = normalize(viewNormal);
         float facing = clamp(dot(n, normalize(viewPosition)), 0.0, 1.0);
@@ -287,7 +311,17 @@ export function makeCrystalGlobe(scene) {
         float ring = pow(1.0 - facing, 2.0) * smoothstep(-.37, .79, n.y);
         float shine = exp(-18.0 * distance(n.xy, vec2(-.55, .67))) * .6;
         float tint = .024 + edge * .66 + band * .23 + ring * .19 + shine;
-        gl_FragColor = vec4(mix(vec3(.39,.65,.87), vec3(.85,.96,1.0), ring + band + shine), clamp(tint, 0.0, .89));
+        vec3 color = mix(vec3(.39,.65,.87), vec3(.85,.96,1.0), ring + band + shine);
+        if (frost > 0.0) {
+          float mist = noise(glassPoint * 7.0);
+          float rim = pow(1.0 - facing, 1.5);
+          float deposits = smoothstep(.58 - .22 * frost, .88, .76 * rim + .58 * mist);
+          float crystals = smoothstep(.52, .92, noise(glassPoint * 66.0));
+          float ice = frost * (.18 + .16 * mist + deposits * (.37 + .21 * crystals));
+          color = mix(color, mix(vec3(.69,.81,.91), vec3(.93,.98,1.0), crystals), clamp(ice * 3.0, 0.0, 1.0));
+          tint += (1.0 - tint) * ice;
+        }
+        gl_FragColor = vec4(color, clamp(tint, 0.0, .89));
         #include <colorspace_fragment>
       }`,
   }));
@@ -298,24 +332,19 @@ export function makeCrystalGlobe(scene) {
   const winder = makeWalnutBase(group);
 
   const aurora = [];
+  let palette = 0;
   for (let index = 0; index < 3; index += 1) {
-    const geometry = new THREE.PlaneGeometry(10.4 - index * 1.08, 2.22 - index * .20, 68, 16);
+    const geometry = new THREE.PlaneGeometry(10.4 - index * 1.08, 2.22 - index * .20, 68, 1);
+    geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
     const material = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { time: { value: 0 }, phase: { value: index * 1.51 }, pulse: { value: 0 },
-        tint: { value: new THREE.Color([0x51fbc8, 0x76ccff, 0xb496fa][index]) } },
+      uniforms: { time: { value: -1 }, phase: { value: index * 1.51 }, pulse: { value: 0 },
+        tint: { value: new THREE.Color(auroraPalettes[0].colors[index]) } },
       vertexShader: `
-        uniform float time;
-        uniform float phase;
         varying vec2 ribbon;
         void main() {
           ribbon = uv;
-          vec3 p = position;
-          float sway = sin(p.x * .78 + time * .43 + phase);
-          p.y += .85 * sin(p.x * .44 + time * .31 + phase) + sway * .23;
-          p.y -= .035 * p.x * p.x;
-          p.z += 1.13 * sway + .39 * cos(p.x * 1.45 + time * .43);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: `
         uniform float time;
@@ -339,6 +368,41 @@ export function makeCrystalGlobe(scene) {
     aurora.push(ribbon);
     group.add(ribbon);
   }
+
+  function updateAurora(time, angle, pulse) {
+    for (const ribbon of aurora) {
+      const { geometry, material: { uniforms } } = ribbon;
+      if (uniforms.time.value !== time) {
+        // Keep the shape used for picking aligned with the visible ribbons.
+        const positions = geometry.attributes.position;
+        const columns = geometry.parameters.widthSegments + 1;
+        const halfHeight = geometry.parameters.height / 2;
+        const phase = uniforms.phase.value;
+        for (let i = 0; i < columns; i += 1) {
+          const x = positions.getX(i);
+          const sway = Math.sin(x * .78 + time * .43 + phase);
+          const y = .85 * Math.sin(x * .44 + time * .31 + phase) + sway * .23 - .035 * x * x;
+          const z = 1.13 * sway + .39 * Math.cos(x * 1.45 + time * .43);
+          positions.setXYZ(i, x, y + halfHeight, z);
+          positions.setXYZ(i + columns, x, y - halfHeight, z);
+        }
+        positions.needsUpdate = true;
+        geometry.computeBoundingSphere();
+        uniforms.time.value = time;
+      }
+      ribbon.rotation.y = angle;
+      ribbon.updateWorldMatrix(true, false);
+      uniforms.pulse.value = pulse;
+    }
+  }
+
+  function cycleAurora() {
+    palette = (palette + 1) % auroraPalettes.length;
+    const { colors, name } = auroraPalettes[palette];
+    aurora.forEach((ribbon, index) => ribbon.material.uniforms.tint.value.setHex(colors[index]));
+    return name;
+  }
+
   scene.add(group);
-  return { group, glass, aurora, winder };
+  return { group, glass, aurora, winder, cycleAurora, updateAurora };
 }

@@ -141,8 +141,10 @@
 .cabin-shell:not([data-cabin-stage="0"]) .sidebar { display: none; }
 
 .cabin-shell:not([data-cabin-stage="0"]) .card > :is(.cabin-layer, #tree-contact-shadow, .cabin-edge-light,
-  #hotspot-overlay, #cabin-room-actions, .controls) { display: none; }
+  #hotspot-overlay, .controls) { display: none; }
+.cabin-shell:not([data-cabin-stage="0"]) #cabin-room-actions > :not(#egg-launcher) { display: none; }
 .cabin-shell:not([data-cabin-stage="0"]) #scene { touch-action: none; cursor: grab; }
+.cabin-shell[data-cabin-target] #scene { cursor: pointer; }
 .cabin-shell[data-cabin-dragging] #scene { cursor: grabbing; }
 
 #cabin-scene-nav {
@@ -191,7 +193,7 @@
   z-index: 7;
   margin: 0;
   left: 50%;
-  top: var(--edge);
+  top: calc(var(--edge) + 48px);
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 24px);

@@ -65,7 +65,7 @@ const bundle = script.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const authorPage = 'https://afdian.com/a/zhou20050930';
 const authorEmail = 'zhou20261209@163.com';
 
-let result = replace(template, '<title>Merry Christmas</title>', '<title>圣诞小屋</title>');
+let result = replace(template, '<title>Merry Christmas</title>', '<title>圣诞小屋</title>\n    <link rel="icon" href="data:,">');
 result = replace(result, 'content="#060807"', 'content="#28160f"');
 result = replace(result, '用照片和音乐装点圣诞树，挥手旋转，把装点好的树分享为一个 HTML 文件。',
   '暖色第一视角圣诞小屋，保留离线圣诞树互动、相框和分享。');
@@ -96,7 +96,27 @@ result = replace(result, '<dialog id="photo-dialog"', `
       </header>
       <p id="egg-summary"></p>
       <progress id="egg-progress" aria-label="彩蛋发现进度"></progress>
-      <ul id="egg-categories"></ul>
+      <section class="egg-group" aria-labelledby="egg-room-title">
+        <div class="egg-group-heading">
+          <h3 id="egg-room-title">室内</h3>
+          <span id="egg-room-count"></span>
+        </div>
+        <ul id="egg-categories" class="egg-list"></ul>
+      </section>
+      <section class="egg-group" aria-labelledby="egg-outside-title">
+        <div class="egg-group-heading">
+          <h3 id="egg-outside-title">屋外</h3>
+          <span id="egg-outside-count"></span>
+        </div>
+        <ul id="egg-outside-list" class="egg-list"></ul>
+      </section>
+      <section class="egg-group" aria-labelledby="egg-globe-title">
+        <div class="egg-group-heading">
+          <h3 id="egg-globe-title">水晶球</h3>
+          <span id="egg-globe-count"></span>
+        </div>
+        <ul id="egg-globe-list" class="egg-list"></ul>
+      </section>
       <label class="egg-sound"><input type="checkbox" id="egg-sound"> 播放彩蛋音效</label>
     </dialog>
     <dialog id="author-dialog" aria-labelledby="author-title">

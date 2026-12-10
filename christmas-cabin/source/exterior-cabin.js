@@ -187,7 +187,7 @@ export function makeExteriorCabin(requestFrame) {
     hit.scale.set(width + .22, height + .19, 1);
     windowGroup.add(hit);
     hit.userData.action = 'window';
-    hit.userData.window = { id, lit, level: Number(lit), glass, halo, groundLight };
+    hit.userData.window = { id, lit, level: Number(lit), hover: 0, glass, halo, groundLight };
     windows.push(hit.userData.window);
     picks.push(hit);
   }
@@ -257,24 +257,31 @@ export function makeExteriorCabin(requestFrame) {
     plank(roofSnow, [0, .14 + step * .204, porchZ + .75 - step * .28], [2, .024, .20]);
   }
   plank(dark, [0, 1.4, frontZ + .182], [1.28, 2.0, .18]);
+  const hingeX = -.56;
+  const door = new THREE.Group();
+  door.position.set(hingeX, 0, frontZ + .29);
+  const doorParts = batchSolids(door);
   for (let i = 0; i < 7; i += 1) {
-    plank(wood[i % wood.length], [(i - 3) * .158, 1.4, frontZ + .29], [.152, 1.93, .07]);
+    doorParts.add(box, wood[i % wood.length], [(i - 3) * .158 - hingeX, 1.4, 0], [.152, 1.93, .07]);
   }
   for (const x of [-.64, .64]) plank(trim, [x, 1.4, frontZ + .28], [.14, 2.13, .19]);
   plank(trim, [0, 2.45, frontZ + .28], [1.4, .14, .19]);
-  plank(beam, [0, 1.37, frontZ + .353], [.105, 1.16, .034], -.81);
+  doorParts.add(box, beam, [-hingeX, 1.37, .063], [.105, 1.16, .034], [0, 0, -.81]);
   const knocker = new THREE.Group();
-  knocker.position.set(.34, 1.52, frontZ + .384);
+  knocker.position.set(.34 - hingeX, 1.52, .094);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(.075, .016, 9, 22), brass);
   ring.position.y = -.075;
   knocker.add(ring);
-  group.add(knocker);
-  add(endGrain, brass, [.34, 1.52, frontZ + .389], [.123, .032, .10], [halfTurn / 2, 0, 0]);
+  door.add(knocker);
+  doorParts.add(endGrain, brass, [.34 - hingeX, 1.52, .099], [.123, .032, .10], [halfTurn / 2, 0, 0]);
   solidHit('knock', [0, 1.43, frontZ + .36], [1.14, 1.99, .13]);
 
   const seam = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({ color: 0xffc97a }));
   seam.position.set(.55, 1.40, frontZ + .335);
   seam.scale.set(.026, 1.89, 1);
+  const opening = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({ color: 0xffce8b, transparent: true }));
+  opening.position.set(.35, 1.40, frontZ + .278);
+  opening.scale.set(.46, 1.92, 1);
   const sillGlow = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({ map: glow, transparent: true,
     depthWrite: false, blending: THREE.AdditiveBlending }));
   sillGlow.position.set(0, .424, frontZ + .78);
@@ -295,17 +302,18 @@ export function makeExteriorCabin(requestFrame) {
   lampHalo.scale.set(1.48, 1.52, 1);
   const porchLight = new THREE.PointLight(0xffad59, 0, 5.5);
   porchLight.position.set(lampX, lampY - .08, lampZ + .32);
-  seam.visible = sillGlow.visible = lampHalo.visible = false;
-  group.add(seam, sillGlow, lampHalo, porchLight);
+  seam.visible = opening.visible = sillGlow.visible = lampHalo.visible = false;
+  group.add(door, seam, opening, sillGlow, lampHalo, porchLight);
 
   const wreath = new THREE.Mesh(new THREE.TorusGeometry(.224, .071, 7, 22), wreathMat);
-  wreath.position.set(0, 1.91, frontZ + .391);
-  group.add(wreath);
+  wreath.position.set(-hingeX, 1.91, .101);
+  door.add(wreath);
   const berry = new THREE.SphereGeometry(1, 8, 6);
   for (let i = 0; i < 7; i += 1) {
     const a = i * 2.39;
-    add(berry, red, [.219 * Math.cos(a), 1.91 + .219 * Math.sin(a), frontZ + .46], [.030, .03, .027]);
+    doorParts.add(berry, red, [.219 * Math.cos(a) - hingeX, 1.91 + .219 * Math.sin(a), .17], [.030, .03, .027]);
   }
+  doorParts.finish();
 
   const chimney = new THREE.Vector3(-2.43, 5.96, -.75);
   plank(masonry, [chimney.x, 4.97, chimney.z], [.76, 1.93, .70]);
@@ -329,35 +337,51 @@ export function makeExteriorCabin(requestFrame) {
   }
   finish();
 
-  function updateLights(delta) {
+  function updateLights(delta, hovered, reduced) {
     let settling = false;
     for (const light of windows) {
       const target = Number(light.lit);
       if (light.level !== target) {
-        light.level = THREE.MathUtils.damp(light.level, target, 12, delta);
+        light.level = reduced ? target : THREE.MathUtils.damp(light.level, target, 12, delta);
         if (Math.abs(light.level - target) < .013) light.level = target;
         settling ||= light.level !== target;
       }
-      light.glass.color.copy(glassColor).lerp(warmColor, light.level);
-      light.glass.emissiveIntensity = 1.36 * light.level;
-      light.halo.material.opacity = .23 * light.level;
+      const hoverTarget = Number(light === hovered);
+      if (light.hover !== hoverTarget) {
+        light.hover = THREE.MathUtils.damp(light.hover, hoverTarget, hoverTarget ? 17 : 6, delta);
+        if (Math.abs(light.hover - hoverTarget) < .012) light.hover = hoverTarget;
+        settling ||= light.hover !== hoverTarget;
+      }
+      light.glass.color.copy(glassColor).lerp(warmColor, light.level + (1 - light.level) * .23 * light.hover);
+      light.glass.emissiveIntensity = 1.36 * light.level + .32 * light.hover;
+      light.halo.material.opacity = .23 * light.level + .09 * light.hover;
       light.groundLight.material.opacity = .45 * light.level;
-      light.halo.visible = light.groundLight.visible = light.level > .001;
+      light.groundLight.visible = light.level > .001;
+      light.halo.visible = light.groundLight.visible || light.hover > .001;
     }
     return settling;
   }
 
-  function updatePorch(age, reduced) {
+  function updatePorch(age, openAge, reduced) {
     const active = age >= 0 && age < 3.15;
+    const doorActive = openAge >= 0 && openAge < 4.1;
     const { smoothstep } = THREE.MathUtils;
     const light = active ? smoothstep(age, .30, .65) * (1 - smoothstep(age, 2.28, 3.15)) : 0;
+    const gap = doorActive ? smoothstep(openAge, .15, .58) * (1 - smoothstep(openAge, 3.45, 4.1)) : 0;
+    const swing = reduced ? Number(doorActive) : gap;
+    door.rotation.y = -.38 * swing;
     knocker.rotation.x = active && !reduced ? -.49 * Math.abs(Math.sin(age * 19)) * (1 - smoothstep(age, .04, .37)) : 0;
     porchLight.intensity = light * 16;
     lampGlass.emissiveIntensity = light * 2.6;
-    seam.visible = sillGlow.visible = lampHalo.visible = light > 0;
-    sillGlow.material.opacity = light * .69;
+    seam.visible = light > 0 && swing < .025;
+    opening.visible = gap > 0;
+    opening.material.opacity = Math.min(1, gap * 2.5);
+    lampHalo.visible = light > 0;
+    sillGlow.visible = light > 0 || gap > 0;
+    sillGlow.scale.set(2.26 + gap * .63, 1.94 + gap * .87, 1);
+    sillGlow.material.opacity = Math.max(light * .69, gap * .90);
     lampHalo.material.opacity = light * .57;
-    return active;
+    return active || doorActive;
   }
 
   return { group, chimney, picks, updateLights, updatePorch };

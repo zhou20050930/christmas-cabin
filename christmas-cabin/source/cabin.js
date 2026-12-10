@@ -161,7 +161,7 @@ function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: !compact.matches });
   renderer.setClearColor(0x000000, 0);
   const exterior = mountExterior({ root: cabin, canvas, renderer, preference, roomView: view, viewport,
-    effects: hotspots.effects, playSound: hotspots.playSound, schedule,
+    effects: hotspots.effects, playSound: hotspots.playSound, discover: hotspots.discover, schedule,
     renderRoom(now) { drawAtmosphere(now); render(now); },
     onSwitch() {
       projectionDirty = true;

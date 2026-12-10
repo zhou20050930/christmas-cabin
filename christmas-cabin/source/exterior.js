@@ -10,6 +10,10 @@ const tau = Math.PI * 2;
 const windingNotes = [72, 76, 79, 84, 83, 79, 81, 76, 74, 72];
 const windingBeat = .268;
 const windingDuration = windingNotes.length * windingBeat + .18;
+const frostDuration = 6.5;
+const knockInterval = 1600;
+const dragThreshold = 6;
+const fireIsLit = (strength) => strength > .005;
 
 function makeSnow(scene) {
   const random = seededRandom(7129);
@@ -48,10 +52,16 @@ function makeSnow(scene) {
   mesh.renderOrder = 6;
   scene.add(mesh);
 
+  let lastTime, lastMini, lastShake;
   return (time, mini, shaking, dpr) => {
-    geometry.setDrawRange(0, mini ? 490 : count);
     material.uniforms.dpr.value = dpr;
-    for (let i = 0; i < (mini ? 490 : count); i += 1) {
+    if (time === lastTime && mini === lastMini && shaking === lastShake) return;
+    lastTime = time;
+    lastMini = mini;
+    lastShake = shaking;
+    const visibleCount = mini ? 490 : count;
+    geometry.setDrawRange(0, visibleCount);
+    for (let i = 0; i < visibleCount; i += 1) {
       const flake = flakes[i];
       const wrapped = ((time * flake.speed + flake.time) % 1 + 1) % 1;
       const angle = flake.angle + time * .025 + shaking * flake.radius;
@@ -69,9 +79,9 @@ function makeSnow(scene) {
 function makeSmoke(scene, mouth) {
   const ambientMap = glowTexture(64, (ctx) => {
     const cloud = ctx.createRadialGradient(28, 33, 2, 32, 32, 31);
-    cloud.addColorStop(0, '#dce5f3b5');
-    cloud.addColorStop(.46, '#b2c4df5d');
-    cloud.addColorStop(1, '#9cabcf00');
+    cloud.addColorStop(0, '#f1f1f1b5');
+    cloud.addColorStop(.46, '#d9d9d95d');
+    cloud.addColorStop(1, '#c0c0c000');
     ctx.fillStyle = cloud;
     ctx.fillRect(0, 0, 64, 64);
   });
@@ -79,9 +89,9 @@ function makeSmoke(scene, mouth) {
     const lobes = [[63, 66, 57], [44, 58, 38], [76, 43, 41], [83, 77, 35], [46, 84, 29]];
     lobes.forEach(([x, y, radius], index) => {
       const cloud = ctx.createRadialGradient(x - 4, y - 5, 3, x, y, radius);
-      cloud.addColorStop(0, index === 0 ? '#eff5ffc9' : '#f7f8ffa1');
-      cloud.addColorStop(.44, index === 0 ? '#c8d5ed92' : '#ccd8ed63');
-      cloud.addColorStop(1, '#a5b6d500');
+      cloud.addColorStop(0, index === 0 ? '#ffffffc9' : '#ffffffa1');
+      cloud.addColorStop(.44, index === 0 ? '#e5e5e592' : '#e5e5e563');
+      cloud.addColorStop(1, '#d0d0d000');
       ctx.fillStyle = cloud;
       ctx.fillRect(0, 0, 128, 128);
     });
@@ -100,10 +110,13 @@ function makeSmoke(scene, mouth) {
   const travelTime = 3.56;
   const interval = .128;
   const burstDuration = travelTime + (burst.length - 1) * interval;
-  const warm = new THREE.Color(0xffe0bc);
-  const cool = new THREE.Color(0xe2edff);
+  const warm = new THREE.Color(0xffce9e);
+  const warmFade = new THREE.Color(0xf6dcc4);
+  const cool = new THREE.Color(0xacc8eb);
+  const coolFade = new THREE.Color(0xd4e2f6);
+  ambient.forEach((puff) => puff.material.color.copy(warmFade));
   return (time, strength, burstAge, globe, reduced) => {
-    const fireLit = strength > .005;
+    const fireLit = fireIsLit(strength);
     for (const [index, puff] of ambient.entries()) {
       puff.visible = fireLit;
       if (!fireLit) continue;
@@ -114,7 +127,8 @@ function makeSmoke(scene, mouth) {
         mouth.y + .065 + age * (globe ? 2.05 : 2.82), mouth.z + Math.sin(index * 2.11 + age * 3) * .36 * age);
       puff.material.opacity = Math.sin(age * Math.PI) * (1 - age * .76) * strength * .62 * .53;
     }
-    const burstPlaying = fireLit && !globe && burstAge >= 0 && burstAge < burstDuration;
+    const burstPlaying = burstAge >= 0 && burstAge < burstDuration;
+    const burstScale = globe ? .72 : 1;
     for (const [index, puff] of burst.entries()) {
       const seconds = burstAge - index * interval;
       const age = seconds / travelTime;
@@ -122,12 +136,13 @@ function makeSmoke(scene, mouth) {
       if (!puff.visible) continue;
       const spread = reduced ? .13 + index * .046 : age;
       const billow = Math.sin(index * 2.40) * spread;
-      const diameter = .78 + 2.4 * Math.sqrt(spread);
+      const diameter = (.78 + 2.4 * Math.sqrt(spread)) * burstScale;
       puff.scale.set(diameter * (1 + billow * .18), diameter * .88, 1);
-      puff.position.set(mouth.x + spread ** 1.23 * 3.17 + billow * .86,
-        mouth.y + .15 + 2.21 * spread ** .74 + billow * .31, mouth.z + Math.cos(index * 2.40) * spread * .74);
+      puff.position.set(mouth.x + (spread ** 1.23 * 3.17 + billow * .86) * burstScale,
+        mouth.y + .15 + (2.21 * spread ** .74 + billow * .31) * burstScale,
+        mouth.z + Math.cos(index * 2.40) * spread * .74 * burstScale);
       puff.material.rotation = index * 1.31 + spread * .49;
-      puff.material.color.copy(warm).lerp(cool, smoothstep(spread, .03, .46));
+      puff.material.color.copy(fireLit ? warm : cool).lerp(fireLit ? warmFade : coolFade, smoothstep(spread, .03, .46));
       puff.material.opacity = smoothstep(seconds, 0, .17) * (1 - smoothstep(age, .28, 1)) * (.55 + .32 * Math.sqrt(strength));
     }
     return burstPlaying;
@@ -194,7 +209,8 @@ function createOutsideWorld(requestFrame, onConeReady) {
 
 const names = ['室内', '屋外', '水晶球'];
 
-export function mountExterior({ root, canvas, renderer, preference, roomView, viewport, effects, playSound, schedule, renderRoom, onSwitch }) {
+export function mountExterior({ root, canvas, renderer, preference, roomView, viewport, effects, playSound, discover,
+  schedule, renderRoom, onSwitch }) {
   const navigation = document.querySelector('#cabin-scene-nav');
   const nearer = document.querySelector('#cabin-scene-nearer');
   const farther = document.querySelector('#cabin-scene-farther');
@@ -203,9 +219,13 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
   const announcement = document.querySelector('#cabin-outdoor-hint');
   const dissolve = makeSceneDissolve(canvas);
   const ray = new THREE.Raycaster();
+  const lastGroundRay = new THREE.Ray();
+  let groundHitOnPath = false;
   const pointer = new THREE.Vector2();
-  const outside = { yaw: .28, pitch: .17, zoom: 1.13, target: 1.13 };
-  const crystal = { yaw: .18, pitch: .105, zoom: 1.08, target: 1.08 };
+  const outside = { yaw: .28, pitch: .17, zoom: 1.13, target: 1.13,
+    knocks: 0, knockedAt: -Infinity, openedAt: -Infinity, puffedAt: -Infinity };
+  const crystal = { yaw: .18, pitch: .105, zoom: 1.08, target: 1.08,
+    knocks: 0, knockedAt: -Infinity, openedAt: -Infinity, puffedAt: -Infinity };
   let world;
   let stage = 0;
   let transitioning = false;
@@ -214,18 +234,23 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
   let movedAt = -Infinity;
   let lastOutside = 0;
   let animationTime = 1.6;
+  let globeSnowTime = animationTime;
   let stirredAt = -Infinity;
+  let stirredSnowAt = -Infinity;
   let walkedAt = -Infinity;
-  let puffedAt = -Infinity;
-  let knockedAt = -Infinity;
   let woundAt = -Infinity;
   let windingAngle = 0;
+  let frostedAt = -Infinity;
+  let frostStart = 0;
   let pointerDown;
+  let sceneChangedDuringPress = false;
+  let hoverPoint;
   let hintTimer;
+  const fireStrength = () => (effects.fireLeft + effects.fireRight) / 2;
 
   function updateNav() {
     const instructions = ['滚轮缩小可到屋外', '拖动绕看 · 可敲门，也可点窗户、松树、烟囱和门前雪地',
-      '点球面扬雪 · 点松树找彩蛋 · 转动底座钥匙上弦'];
+      '点球面扬雪 · 点玻璃边缘结霜 · 点极光换色 · 转钥匙上弦 · 可点小屋和松树'];
     current.textContent = names[stage];
     current.title = instructions[stage];
     controls.hidden = stage === 0;
@@ -249,6 +274,12 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
   function move(next, fromButton) {
     if (next < 0 || next >= names.length || next === stage || transitioning) return;
     const prior = stage;
+    if (pointerDown) {
+      sceneChangedDuringPress = true;
+      root.removeAttribute('data-cabin-dragging');
+    }
+    if (stage) (stage === 2 ? crystal : outside).knocks = 0;
+    clearHover();
     movedAt = performance.now();
     overflow = 0;
     if (!preference.matches) {
@@ -306,58 +337,110 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
     schedule();
   }
 
-  function setCursor(event) {
+  function aim(event) {
     const rect = canvas.getBoundingClientRect();
     pointer.set((event.clientX - rect.left) / rect.width * 2 - 1, 1 - (event.clientY - rect.top) / rect.height * 2);
     ray.setFromCamera(pointer, world.camera);
   }
 
+  function pick(mini) {
+    if (mini && ray.intersectObject(world.globe.winder.hit, false).length) return { action: 'wind' };
+    const treePicks = world.landscape.pineGroves[mini ? 1 : 0].picks;
+    const picks = [...world.cabin.picks, ...treePicks];
+    if (!mini) picks.push(...world.pineEasterEggs.coneHits);
+    const objectHit = ray.intersectObjects(picks, false)[0];
+    const target = objectHit?.object;
+    if (target?.userData.pineSource) return { action: 'cone', target };
+    if (target?.userData.tree) return { action: 'pine', target };
+    if (target && target.userData.action !== 'solid') return { action: target.userData.action, target };
+    if (mini) {
+      const { aurora, glass } = world.globe;
+      const ribbon = ray.intersectObjects(aurora, false).find(({ distance, uv }) =>
+        distance < (objectHit?.distance ?? Infinity) && uv.x > .04 && uv.x < .96 && uv.y > .03 && uv.y < .82);
+      if (ribbon) return { action: 'aurora' };
+      const surface = ray.intersectObject(glass, false)[0];
+      if (!surface) return null;
+      const facing = -surface.normal.dot(ray.ray.direction);
+      return { action: facing < .56 ? 'frost' : 'snow' };
+    }
+    if (target) return null;
+    // The snow-covered ground is static, even while the trees and dropped cones animate.
+    if (!lastGroundRay.equals(ray.ray)) {
+      lastGroundRay.copy(ray.ray);
+      const pass = ray.intersectObject(world.landscape.floor, false)[0]?.point;
+      groundHitOnPath = Boolean(pass && pass.z > 5.4 && pass.z < 13.1 && Math.abs(pass.x - pathCenter(pass.z)) < 2.45);
+    }
+    return groundHitOnPath ? { action: 'footprints' } : null;
+  }
+
+  function knock(view, group, now) {
+    view.knocks = now - view.knockedAt <= knockInterval ? view.knocks + 1 : 1;
+    view.knockedAt = now;
+    discover(group, 'knock');
+    playSound([84, 79], .16, .33);
+    if (view.knocks === 3) {
+      view.knocks = 0;
+      view.openedAt = now;
+      tell('门打开了一条缝，暖光透了出来。');
+    } else {
+      tell(view.knocks === 1 ? '门里响起一声铃，门廊灯亮了。' : '门里又响起一声铃，门廊灯还亮着。');
+    }
+  }
+
   function click(event) {
-    setCursor(event);
+    aim(event);
     const now = performance.now();
     const mini = stage === 2;
-    const treePicks = world.landscape.pineGroves[mini ? 1 : 0].picks;
+    const view = mini ? crystal : outside;
+    const group = mini ? 'globe' : 'outside';
+    const hit = pick(mini);
+    if (!hit) return;
+    const { action, target } = hit;
     const pineEggs = world.pineEasterEggs;
-    const picks = [...world.cabin.picks, ...treePicks];
-    if (!mini) picks.push(...pineEggs.coneHits);
-    const target = ray.intersectObjects(picks, false)[0]?.object;
-    if (target?.userData.pineSource) {
-      if (pineEggs.collect(target, now, preference.matches)) tell('小松鼠探出头，准备把松果抱回树上。');
+    if (action === 'cone') {
+      if (pineEggs.collect(target, now, preference.matches)) {
+        discover(group, 'cone');
+        tell('小松鼠探出头，准备把松果抱回树上。');
+      }
       return;
     }
-    if (target?.userData.tree) {
+    if (action === 'pine') {
       const squirrel = pineEggs.start(target.userData.tree, mini, now, preference.matches, world.camera);
-      if (squirrel !== null) tell(squirrel ? '小松鼠掉了下来，正往另一棵松树跑。' : '松枝晃了晃，抖落一阵积雪。');
-      return;
-    }
-    if (stage === 2) {
-      if (ray.intersectObject(world.globe.glass, false).length) {
-        stirredAt = now;
-        tell('球里的雪扬起来了。');
+      if (squirrel !== null) {
+        discover(group, 'pine');
+        tell(squirrel ? '小松鼠掉了下来，正往另一棵松树跑。' : '松枝晃了晃，抖落一阵积雪。');
       }
       return;
     }
-    if (target?.userData.action === 'knock') {
-      if (now - knockedAt >= 3150) {
-        knockedAt = now;
-        tell('门里响起一声铃，门廊灯亮了。');
-        playSound([84, 79], .16, .33);
-      }
-    } else if (target?.userData.action === 'window') {
+    if (action === 'knock') {
+      knock(view, group, now);
+    } else if (action === 'window') {
       const light = target.userData.window;
       light.lit = !light.lit;
+      discover(group, 'window');
       tell(light.lit ? '窗灯亮了。' : '窗灯熄了。');
-    } else if (target?.userData.action === 'smoke') {
-      if (effects.fireLeft + effects.fireRight > .03) {
-        puffedAt = now;
-        tell('烟囱冒出了一团暖烟。');
-      } else tell('屋里的炉火已经熄了。');
-    } else if (!target) {
-      const pass = ray.intersectObject(world.landscape.floor, false)[0]?.point;
-      if (pass && pass.z > 5.4 && pass.z < 13.1 && Math.abs(pass.x - pathCenter(pass.z)) < 2.45) {
-        walkedAt = now;
-        tell('门前的雪地上出现了新脚印。');
-      }
+    } else if (action === 'smoke') {
+      view.puffedAt = now;
+      discover(group, 'smoke');
+      tell(fireIsLit(fireStrength()) ? '烟囱冒出了一团暖烟。' : '烟囱冒出了一团冷烟。');
+    } else if (action === 'snow') {
+      stirredAt = now;
+      stirredSnowAt = globeSnowTime;
+      discover(group, 'snow');
+      tell('球里的雪扬起来了。');
+    } else if (action === 'aurora') {
+      const palette = world.globe.cycleAurora();
+      discover(group, 'aurora');
+      tell('极光换成了' + palette + '。');
+    } else if (action === 'frost') {
+      frostStart = world.globe.glass.material.uniforms.frost.value;
+      frostedAt = now;
+      discover(group, 'frost');
+      tell('玻璃蒙上了一层冰雾，霜花正沿边缘散开。');
+    } else if (action === 'footprints') {
+      walkedAt = now;
+      discover(group, 'footprints');
+      tell('门前的雪地上出现了新脚印。');
     }
   }
 
@@ -366,33 +449,68 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
     if (now - woundAt < windingDuration * 1000) return;
     windingAngle = world.globe.winder.key.rotation.z % tau;
     woundAt = now;
+    discover('globe', 'wind');
     tell('八音盒上了弦，极光随着旋律亮起来。');
     playSound(windingNotes, windingBeat);
   }
 
+  function rememberHover(event) {
+    if (event.pointerType === 'touch') return;
+    hoverPoint = { clientX: event.clientX, clientY: event.clientY };
+    schedule();
+  }
+
+  function clearHover() {
+    hoverPoint = undefined;
+    root.removeAttribute('data-cabin-target');
+  }
+
+  function pickHover(mini) {
+    if (!hoverPoint || transitioning || document.querySelector('dialog[open]')) return null;
+    aim(hoverPoint);
+    return pick(mini);
+  }
+
+  canvas.addEventListener('pointerenter', (event) => {
+    if (stage && !pointerDown) rememberHover(event);
+  });
+  canvas.addEventListener('pointerleave', () => {
+    clearHover();
+    if (stage) schedule();
+  });
   canvas.addEventListener('pointerdown', (event) => {
-    if (!stage || transitioning || pointerDown || event.button !== 0) return;
-    setCursor(event);
+    if (pointerDown || event.button !== 0) return;
+    sceneChangedDuringPress = false;
+    if (!stage || transitioning) return;
+    clearHover();
+    aim(event);
     const winding = stage === 2 && ray.intersectObject(world.globe.winder.hit, false).length > 0;
     pointerDown = { id: event.pointerId, x: event.clientX, y: event.clientY, movement: 0, winding };
+    if (winding) root.setAttribute('data-cabin-dragging', '');
     canvas.setPointerCapture(event.pointerId);
+    schedule();
   });
   canvas.addEventListener('pointermove', (event) => {
-    if (!stage || !pointerDown || pointerDown.id !== event.pointerId) return;
+    if (!stage) return;
+    if (!pointerDown) {
+      rememberHover(event);
+      return;
+    }
+    if (sceneChangedDuringPress || pointerDown.id !== event.pointerId) return;
     const deltaX = event.clientX - pointerDown.x;
     const deltaY = event.clientY - pointerDown.y;
     pointerDown.x = event.clientX;
     pointerDown.y = event.clientY;
     pointerDown.movement += Math.hypot(deltaX, deltaY);
     if (pointerDown.winding) {
-      if (woundAt === -Infinity && !preference.matches) {
+      if (performance.now() - woundAt >= windingDuration * 1000 && !preference.matches) {
         const key = world.globe.winder.key;
         key.rotation.z = (key.rotation.z + deltaX * .067 + deltaY * .035) % tau;
         schedule();
       }
       return;
     }
-    if (pointerDown.movement < 5) return;
+    if (pointerDown.movement < dragThreshold) return;
     const view = stage === 1 ? outside : crystal;
     view.yaw -= deltaX * .0084;
     view.pitch = clamp(view.pitch + deltaY * .0066, .055, stage === 1 ? 1.25 : .84);
@@ -401,19 +519,24 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
   });
   function release(event) {
     if (!pointerDown || event.pointerId !== pointerDown.id) return;
-    const tapped = pointerDown.movement < 6 && event.type === 'pointerup';
+    const tapped = pointerDown.movement < dragThreshold;
     const winding = pointerDown.winding;
     pointerDown = undefined;
     root.removeAttribute('data-cabin-dragging');
-    if (stage && !transitioning && event.type === 'pointerup') {
+    if (stage && !transitioning && !sceneChangedDuringPress && event.type === 'pointerup') {
       if (stage === 2 && winding) wind();
       else if (tapped && !winding) click(event);
+      if (document.elementFromPoint(event.clientX, event.clientY) === canvas) rememberHover(event);
     }
     schedule();
   }
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('lostpointercapture', release);
+  canvas.addEventListener('click', (event) => {
+    // A native click can still follow the pointerup after returning to the indoor scene.
+    if (sceneChangedDuringPress && event.detail) event.stopImmediatePropagation();
+  }, true);
   nearer.addEventListener('click', () => move(stage - 1, true));
   farther.addEventListener('click', () => move(stage + 1, true));
   navigation.hidden = false;
@@ -437,7 +560,13 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
     const narrowFit = mini ? Math.max(1, 1.16 / aspect) : Math.max(1, 1.08 / aspect);
     const distance = (mini ? 31.8 : 21.8) * narrowFit / view.zoom;
     const targetY = mini ? 3.30 : 2.25;
-    const shakeAge = (now - stirredAt) / 1000;
+    const windingAge = (now - woundAt) / 1000;
+    const windingMoving = windingAge >= 0 && windingAge < windingDuration;
+    if (mini && !preference.matches) {
+      const suspended = smoothstep(windingAge, 0, .24) * (1 - smoothstep(windingAge, windingDuration, windingDuration + .46));
+      globeSnowTime += delta * (1 - .91 * suspended);
+    }
+    const shakeAge = preference.matches ? (now - stirredAt) / 1000 : globeSnowTime - stirredSnowAt;
     const shake = shakeAge >= 0 && shakeAge < 5.0 ? Math.min(shakeAge * 7, 1) * Math.exp(-shakeAge * .74) : 0;
     const azimuth = view.yaw + (mini && shake > 0 && !preference.matches ? shake * .025 * Math.sin(shakeAge * 16) : 0);
     camera.aspect = aspect;
@@ -446,18 +575,10 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
       targetY + distance * Math.sin(view.pitch), distance * Math.cos(azimuth) * Math.cos(view.pitch));
     camera.lookAt(0, targetY, 0);
     camera.updateMatrixWorld();
-    const strength = (effects.fireLeft + effects.fireRight) / 2;
-    const walking = (now - walkedAt) / 1000;
-    const puffAge = Math.max(0, (now - puffedAt) / 1000);
-    const smokeMoving = smoke(animationTime, strength, puffAge, mini, preference.matches);
-    footprints(walking, !mini, preference.matches);
-    const porchMoving = cabin.updatePorch(mini ? Infinity : (now - knockedAt) / 1000, preference.matches);
-    const reducedShake = mini && preference.matches && shakeAge < 1.3;
-    snow(animationTime, mini, preference.matches ? Number(reducedShake) * .44 : shake, renderer.getPixelRatio());
-    const windingAge = (now - woundAt) / 1000;
-    const windingMoving = windingAge >= 0 && windingAge < windingDuration;
-    if (windingAge >= windingDuration) woundAt = -Infinity;
+    const frostAge = (now - frostedAt) / 1000;
     if (mini) {
+      const frost = (frostStart + (1 - frostStart) * smoothstep(frostAge, 0, .72)) * (1 - smoothstep(frostAge, 2.8, frostDuration));
+      globe.glass.material.uniforms.frost.value = frost;
       if (windingMoving && !preference.matches) globe.winder.key.rotation.z = windingAngle + tau * 2 * smoothstep(windingAge, 0, 1.17);
       let pulse = 0;
       if (windingMoving) {
@@ -465,17 +586,23 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
         pulse = preference.matches ? .63 * smoothstep(windingAge, 0, .35) * fade
           : (.40 + .60 * Math.exp(-5 * (windingAge % windingBeat))) * fade;
       }
-      for (const ribbon of globe.aurora) {
-        ribbon.rotation.y = view.yaw * .75;
-        ribbon.material.uniforms.time.value = animationTime;
-        ribbon.material.uniforms.pulse.value = pulse;
-      }
+      globe.updateAurora(animationTime, view.yaw * .75, pulse);
     }
-    const lightsMoving = cabin.updateLights(preference.matches ? 1 : delta);
+    const hover = pickHover(mini);
+    root.toggleAttribute('data-cabin-target', Boolean(hover));
+    const walking = (now - walkedAt) / 1000;
+    const puffAge = (now - view.puffedAt) / 1000;
+    const smokeMoving = smoke(animationTime, fireStrength(), puffAge, mini, preference.matches);
+    footprints(walking, !mini, preference.matches);
+    const porchMoving = cabin.updatePorch((now - view.knockedAt) / 1000, (now - view.openedAt) / 1000, preference.matches);
+    const reducedShake = mini && preference.matches && shakeAge < 1.3;
+    const snowShake = preference.matches ? Number(reducedShake) * .44 : shake;
+    snow(mini ? globeSnowTime : animationTime, mini, mini ? snowShake : 0, renderer.getPixelRatio());
+    const lightsMoving = cabin.updateLights(delta, hover?.target?.userData.window, preference.matches);
     const pineMoving = pineEasterEggs.update(now, mini);
     renderer.render(scene, camera);
     return !preference.matches || view.zoom !== target || lightsMoving || walking < 14 || smokeMoving ||
-      reducedShake || pineMoving || porchMoving || (mini && windingMoving);
+      reducedShake || pineMoving || porchMoving || (mini && (windingMoving || frostAge < frostDuration));
   }
 
   return { get stage() { return stage; }, zoom, render };
