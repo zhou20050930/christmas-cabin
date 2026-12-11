@@ -9,6 +9,7 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
   const dialog = document.querySelector('#photo-dialog');
   const frame = dialog.querySelector('.photo-frame');
   const preview = document.querySelector('#photo-preview');
+  const video = document.querySelector('#video-preview');
   const material = new THREE.MeshBasicMaterial({
     transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
   });
@@ -61,10 +62,15 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
       return;
     }
     selected = photo;
-    preview.alt = photo.name || '圣诞树上的照片';
-    preview.style.setProperty('--photo-width', photo.width + 'px');
-    preview.style.setProperty('--photo-ratio', photo.width / photo.height);
-    preview.src = photo.src;
+    const isVideo = photo.kind === 'video';
+    const media = isVideo ? video : preview;
+    preview.hidden = isVideo;
+    video.hidden = !isVideo;
+    if (isVideo) video.setAttribute('aria-label', photo.name || '圣诞树上的视频');
+    else preview.alt = photo.name || '圣诞树上的照片';
+    media.style.setProperty('--photo-width', (isVideo ? Math.max(320, photo.width) : photo.width) + 'px');
+    media.style.setProperty('--photo-ratio', photo.width / photo.height);
+    media.src = photo.src;
     dialog.showModal();
     if (fromOrbit && !preference.matches) {
       const start = pose(card.position, card.scale);
@@ -80,12 +86,12 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     requestFrame();
   }
 
-  function start(photo, viaPinch = false) {
+  function start(photo, viaPinch = false, direct = false) {
     if (!photo?.sprite.parent) return false;
     if (orbit || selected || document.querySelector('dialog[open]')) return true;
-    openedWithPinch = viaPinch;
+    openedWithPinch = viaPinch && photo.kind !== 'video';
     photos.lift(photo);
-    if (preference.matches) {
+    if (preference.matches || direct || (viaPinch && photo.kind === 'video')) {
       show(photo, false);
       requestFrame();
       return true;
@@ -120,7 +126,9 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     if (orbit?.returnFrom) cancelOrbit();
     if (openedWithPinch && returning) dismiss();
     if (orbit || selected || document.querySelector('dialog[open]')) return;
-    return start(photos.nearest(x, y, canvas, camera), true);
+    const item = photos.nearest(x, y, canvas, camera);
+    const opened = start(item, true);
+    return opened && item.kind === 'video' ? 'video' : opened;
   }
 
   function releasePinch() {
@@ -189,6 +197,7 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
 
   function close() {
     if (!dialog.open || returning) return;
+    if (selected?.kind === 'video') video.pause();
     if (preference.matches || !selected?.sprite.parent) {
       dismiss();
       return;
@@ -211,6 +220,11 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
 
   function restorePhoto() {
     if (!selected) return;
+    if (selected.kind === 'video') {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    }
     animation?.cancel();
     animation = undefined;
     selected = undefined;
@@ -245,5 +259,8 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
   canvas.addEventListener('pointermove', (event) => {
     canvas.style.cursor = photos.pick(event.clientX, event.clientY, canvas, camera) ? 'zoom-in' : '';
   });
-  return { pick, pickNearest, releasePinch, cancelOrbit, update, get orbiting() { return Boolean(orbit); } };
+  addEventListener('pagehide', () => video.pause());
+  return { pick, pickNearest, releasePinch, cancelOrbit, update,
+    open(photo) { cancelOrbit(); return start(photo, false, true); },
+    get orbiting() { return Boolean(orbit); } };
 }

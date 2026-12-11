@@ -7,8 +7,9 @@ const slots = [
 ];
 
 function framePhoto(image) {
-  const imageWidth = image.naturalWidth || image.width;
-  const imageHeight = image.naturalHeight || image.height;
+  const video = image instanceof HTMLVideoElement;
+  const imageWidth = video ? image.videoWidth : image.naturalWidth || image.width;
+  const imageHeight = video ? image.videoHeight : image.naturalHeight || image.height;
   const ratio = THREE.MathUtils.clamp(imageWidth / imageHeight, 0.48, 2.10);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(512 * Math.min(ratio, 1));
@@ -21,7 +22,8 @@ function framePhoto(image) {
   backing.addColorStop(0.55, '#e6bf77');
   backing.addColorStop(1, '#a8753b');
   ctx.beginPath();
-  ctx.roundRect(1, 1, width - 2, height - 2, 15);
+  if (ctx.roundRect) ctx.roundRect(1, 1, width - 2, height - 2, 15);
+  else ctx.rect(1, 1, width - 2, height - 2);
   ctx.fillStyle = backing;
   ctx.fill();
   ctx.save();
@@ -49,7 +51,21 @@ function framePhoto(image) {
   const photoWidth = imageWidth * scale;
   const photoHeight = imageHeight * scale;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(image, (width - photoWidth) / 2, (height - photoHeight) / 2, photoWidth, photoHeight);
+  if (!video || image.readyState >= image.HAVE_CURRENT_DATA) {
+    ctx.drawImage(image, (width - photoWidth) / 2, (height - photoHeight) / 2, photoWidth, photoHeight);
+  }
+  if (video) {
+    ctx.fillStyle = '#101914dc';
+    ctx.beginPath();
+    ctx.arc(width / 2, height / 2, 47, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffe4a9';
+    ctx.beginPath();
+    ctx.moveTo(width / 2 - 13, height / 2 - 23);
+    ctx.lineTo(width / 2 + 25, height / 2);
+    ctx.lineTo(width / 2 - 13, height / 2 + 23);
+    ctx.fill();
+  }
 
   for (const [x, y, angle] of [[15, 15, 0], [width - 15, height - 15, Math.PI]]) {
     ctx.save();
@@ -110,6 +126,63 @@ async function readPhoto(file) {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+const videoTypes = new Map([['mp4', 'video/mp4'], ['m4v', 'video/mp4'], ['mov', 'video/quicktime'],
+  ['webm', 'video/webm'], ['ogv', 'video/ogg']]);
+const videoMime = /^video\/[a-z0-9.+-]+$/i;
+
+async function readVideo(file, name) {
+  const video = document.createElement('video');
+  video.preload = 'auto';
+  video.muted = true;
+  video.playsInline = true;
+  const src = URL.createObjectURL(file);
+  try {
+    await new Promise((resolve, reject) => {
+      let previewTimer;
+      function finish(error) {
+        clearTimeout(previewTimer);
+        video.onloadedmetadata = video.onloadeddata = video.onerror = null;
+        if (error) reject(error);
+        else resolve();
+      }
+      video.onloadedmetadata = () => {
+        if (!video.videoWidth || !video.videoHeight) finish(new Error('Video has no picture'));
+        // Some mobile browsers supply metadata without decoding a frame in the background.
+        else previewTimer = setTimeout(finish, 1000);
+      };
+      video.onloadeddata = () => finish();
+      video.onerror = () => finish(new Error('Video could not be decoded'));
+      video.src = src;
+    });
+    return { kind: 'video', file, name, src, canvas: framePhoto(video), width: video.videoWidth, height: video.videoHeight };
+  } catch (error) {
+    URL.revokeObjectURL(src);
+    throw error;
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+  }
+}
+
+function readMedia(file) {
+  const type = videoMime.test(file.type) ? file.type : videoTypes.get(file.name.split('.').pop().toLowerCase());
+  if (!type) return readPhoto(file);
+  const video = file.type === type ? file : file.slice(0, file.size, type);
+  return readVideo(video, file.name);
+}
+
+async function readSharedMedia({ src, name, kind }) {
+  if (typeof src !== 'string') throw new Error('Invalid shared media');
+  if (kind === 'video') {
+    if (!/^data:video\/[a-z0-9.+-]+;base64,/i.test(src)) throw new Error('Invalid shared video');
+    const response = await fetch(src);
+    return readVideo(await response.blob(), name);
+  }
+  if (!/^data:image\/(webp|png|jpeg);base64,/.test(src)) throw new Error('Invalid shared photo');
+  const image = await decodePhoto(src);
+  return { src, name, canvas: framePhoto(image), width: image.naturalWidth, height: image.naturalHeight };
 }
 
 export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniforms) {
@@ -174,16 +247,8 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
     particle.replacement.needsUpdate = true;
   }
 
-  function add(photos) {
-    if (!photos.length) return;
-    if (!active.length) firstAngle = tree.rotation.y + Math.PI / 2;
-    for (const { particle } of active) replaceParticle(particle, false);
-    for (const { canvas, src, name, width, height } of photos) {
-      const sprite = makeSprite(canvas, active.length);
-      tree.add(sprite);
-      active.push({ sprite, src, name, width, height });
-    }
-
+  function placeMedia() {
+    if (!active.length) return;
     const placed = [];
     const step = Math.PI * 2 / active.length;
     active.forEach((photo, index) => {
@@ -198,15 +263,33 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
     });
   }
 
-  function clear() {
-    for (const { sprite, particle } of active) {
+  function add(media) {
+    if (!media.length) return;
+    if (!active.length) firstAngle = tree.rotation.y + Math.PI / 2;
+    for (const { particle } of active) replaceParticle(particle, false);
+    for (const { canvas, ...item } of media) {
+      const sprite = makeSprite(canvas, active.length);
+      tree.add(sprite);
+      active.push({ ...item, sprite });
+    }
+    placeMedia();
+  }
+
+  function remove(items) {
+    const removing = new Set(items);
+    for (const { particle } of active) replaceParticle(particle, false);
+    for (let index = active.length - 1; index >= 0; index -= 1) {
+      const item = active[index];
+      if (!removing.has(item)) continue;
+      const { sprite, kind, src } = item;
       tree.remove(sprite);
       sprite.material.map.dispose();
       sprite.material.dispose();
-      replaceParticle(particle, false);
+      if (kind === 'video') URL.revokeObjectURL(src);
+      if (lifted === sprite) lifted = undefined;
+      active.splice(index, 1);
     }
-    active.length = 0;
-    lifted = undefined;
+    placeMedia();
   }
 
   function update() {
@@ -269,10 +352,10 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
   }
 
   return {
-    add, clear, update, pick, nearest,
+    add, remove, update, pick, nearest,
     lift(photo) { lifted = photo?.sprite; },
     get count() { return active.length; },
-    get sharedPhotos() { return active.map(({ src, name }) => ({ src, name })); },
+    get items() { return [...active]; },
   };
 }
 
@@ -341,78 +424,119 @@ export function setupPhotoViewer(photos, canvas, camera, motionPreference, rende
   });
 }
 
-export function setupPhotoUploads(photos, render, sharedPhotos) {
+export function setupMediaUploads(photos, render, sharedPhotos, openPreview) {
   const input = document.querySelector('#photo-input');
-  const button = document.querySelector('#upload-photos');
-  const clear = document.querySelector('#clear-photos');
+  const add = document.querySelector('#upload-photos');
+  const manage = document.querySelector('#remove-photos');
   const status = document.querySelector('#photo-status');
+  const dialog = document.querySelector('#media-dialog');
+  const list = document.querySelector('#media-list');
+  const removeSelected = document.querySelector('#remove-selected-media');
+  const clear = document.querySelector('#clear-photos');
   const limit = slots.length;
 
-  function finish(loaded, errors = 0, skipped = 0) {
-    photos.add(loaded);
-    render();
-    button.disabled = false;
-    clear.disabled = false;
-    clear.hidden = photos.count === 0;
-    const messages = [];
-    if (photos.count) messages.push(`树上有 ${photos.count} 张照片，点击可查看`);
-    if (errors) messages.push(`${errors} 张无法读取`);
-    if (skipped) messages.push(`最多显示 ${limit} 张`);
+  function updateStatus(messages = []) {
+    if (photos.count) messages.unshift(`树上有 ${photos.count} 项照片/视频，点击挂件可查看`);
     status.textContent = messages.join(' · ');
   }
 
-  button.addEventListener('click', () => {
-    if (photos.count < limit) input.click();
-    else status.textContent = `树上已有 ${limit} 张，清空后可以换一批。`;
-  });
-
-  input.addEventListener('change', async () => {
-    const files = Array.from(input.files);
-    input.value = '';
-    if (!files.length) return;
-    button.disabled = true;
-    clear.disabled = true;
-    status.textContent = '正在读取照片…';
+  async function load(items, read, message) {
+    if (add.disabled) return;
+    add.disabled = manage.disabled = true;
+    status.textContent = message;
     const loaded = [];
     let errors = 0;
     let skipped = 0;
-    for (const file of files) {
+    for (const item of items) {
       if (photos.count + loaded.length >= limit) {
         skipped += 1;
         continue;
       }
       try {
-        loaded.push(await readPhoto(file));
+        loaded.push(await read(item));
       } catch {
         errors += 1;
       }
     }
-    finish(loaded, errors, skipped);
-  });
-
-  clear.addEventListener('click', () => {
-    photos.clear();
-    clear.hidden = true;
-    status.textContent = '照片已清空';
+    photos.add(loaded);
     render();
-    button.focus();
+    add.disabled = false;
+    manage.disabled = photos.count === 0;
+    const messages = [];
+    if (errors) messages.push(`${errors} 项无法读取，请检查文件格式或浏览器支持`);
+    if (skipped) messages.push(`最多显示 ${limit} 项`);
+    updateStatus(messages);
+  }
+
+  function updateSelection() {
+    removeSelected.disabled = !list.querySelector('input:checked');
+  }
+
+  function populateList() {
+    list.replaceChildren(...photos.items.map((item) => {
+      const row = document.createElement('li');
+      const label = document.createElement('label');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.addEventListener('change', updateSelection);
+      const name = document.createElement('span');
+      const video = item.kind === 'video';
+      name.textContent = (video ? '视频 · ' : '照片 · ') + (item.name || '未命名');
+      label.append(check, name);
+      const preview = document.createElement('button');
+      preview.className = 'secondary-button';
+      preview.type = 'button';
+      preview.textContent = video ? '播放' : '查看';
+      preview.setAttribute('aria-label', preview.textContent + ' ' + (item.name || '未命名'));
+      preview.addEventListener('click', () => {
+        dialog.close();
+        openPreview(item);
+      });
+      row.append(label, preview);
+      return row;
+    }));
+    updateSelection();
+  }
+
+  function remove(items) {
+    if (!items.length) return;
+    photos.remove(items);
+    updateStatus([`已删除 ${items.length} 项`]);
+    render();
+    if (photos.count) {
+      populateList();
+      list.querySelector('input')?.focus();
+    } else {
+      dialog.close();
+      manage.disabled = true;
+      add.focus();
+    }
+  }
+
+  add.addEventListener('click', () => {
+    if (photos.count < limit) input.click();
+    else updateStatus([`最多显示 ${limit} 项，请先删减`]);
+  });
+  input.addEventListener('change', () => {
+    const files = Array.from(input.files);
+    input.value = '';
+    if (files.length) void load(files, readMedia, '正在读取照片/视频…');
+  });
+  manage.addEventListener('click', () => {
+    populateList();
+    dialog.showModal();
+  });
+  removeSelected.addEventListener('click', () => {
+    const items = photos.items;
+    remove([...list.querySelectorAll('input')].flatMap((check, index) => check.checked ? [items[index]] : []));
+  });
+  clear.addEventListener('click', () => remove(photos.items));
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) list.replaceChildren();
   });
 
-  button.closest('.resources').hidden = false;
-
+  add.closest('.resources').hidden = false;
   if (Array.isArray(sharedPhotos) && sharedPhotos.length) {
-    button.disabled = true;
-    clear.disabled = true;
-    status.textContent = '正在读取分享照片…';
-    return Promise.allSettled(sharedPhotos.slice(0, limit).map(async ({ src, name }) => {
-      if (typeof src !== 'string' || !/^data:image\/(webp|png|jpeg);base64,/.test(src)) {
-        throw new Error('Invalid shared photo');
-      }
-      const image = await decodePhoto(src);
-      return { src, name, canvas: framePhoto(image), width: image.naturalWidth, height: image.naturalHeight };
-    })).then((results) => {
-      const loaded = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
-      finish(loaded, results.length - loaded.length);
-    });
+    void load(sharedPhotos, readSharedMedia, '正在读取分享的照片/视频…');
   }
 }

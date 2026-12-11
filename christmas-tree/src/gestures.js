@@ -192,7 +192,7 @@ export function setupGestures(onScatter, onRotate, preferCpu = false, onPinch, o
   const video = document.querySelector('#gesture-video');
   const sampleInterval = preferCpu ? 140 : 80;
   const frameGap = preferCpu ? 45 : 10;
-  const pinchInstructions = ' · 拇指与食指捏合选照片' + (onPinchRelease ? '，松开归位' : '');
+  const pinchInstructions = ' · 拇指与食指捏合选照片或视频' + (onPinchRelease ? '，照片松开归位' : '');
   const instructions = onPinch ? basicInstructions + pinchInstructions : basicInstructions;
   const selectedMessage = onPinchRelease ? '已选中照片 · 松开两指归位' : '已选中照片 · 张开手指后可再选';
   let session = null;
@@ -303,7 +303,8 @@ export function setupGestures(onScatter, onRotate, preferCpu = false, onPinch, o
         current.candidate = pose;
         if (pinch?.point) {
           const picked = onPinch(pinch.point);
-          if (picked !== undefined) status.textContent = picked ? selectedMessage : '上传照片后即可捏合查看';
+          if (picked === 'video') status.textContent = '已打开视频 · 请使用播放器控件';
+          else if (picked !== undefined) status.textContent = picked ? selectedMessage : '添加照片或视频后即可捏合查看';
           return;
         }
         if (pinch?.released && onPinchRelease?.()) status.textContent = instructions;

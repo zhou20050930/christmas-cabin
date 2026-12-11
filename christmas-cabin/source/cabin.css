@@ -229,7 +229,7 @@
 .cabin-shell .gesture-status { background: #332015; }
 .cabin-shell .scene-status { z-index: 8; }
 
-#author-dialog {
+#author-dialog, #media-dialog {
   box-sizing: border-box;
   width: min(540px, calc(100vw - 24px));
   max-width: none;
@@ -244,7 +244,17 @@
   background: linear-gradient(150deg, #402a20, #261911);
   box-shadow: 0 20px 68px #120b08bb;
 }
-#author-dialog::backdrop { background: #140b07b8; }
+#author-dialog::backdrop, #media-dialog::backdrop { background: #140b07b8; }
+.asset-actions .asset-button { white-space: normal; overflow-wrap: anywhere; padding-block: 6px; }
+.media-dialog-header, .media-dialog-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.media-dialog-header h2 { margin: 0; font-size: 1.15rem; }
+#media-dialog .secondary-button { min-width: 0; min-height: 36px; padding: 4px 10px; background: #492c20; }
+#media-dialog .secondary-button:disabled { opacity: .55; cursor: default; }
+#media-list { list-style: none; margin: 12px 0; padding: 0; }
+#media-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 6px; border-bottom: 1px solid #c598604d; }
+#media-list label { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; font-size: .875rem; }
+#media-list input { flex: none; accent-color: #e7bc7f; }
+#media-list button { flex: none; }
 .author-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 13px; }
 .author-header h2 { margin: 0; font-size: 1.15rem; font-weight: 650; }
 #author-dialog .secondary-button {
@@ -278,6 +288,16 @@
 }
 
 #photo-dialog[data-returning]::backdrop { animation: cabin-photo-return var(--photo-return-time) ease-out both; }
+#video-preview {
+  z-index: 1;
+  --video-width: min(var(--photo-width, 320px), 920px, calc(100vw - 50px - var(--frame-mat) * 2));
+  width: var(--video-width);
+  height: min(calc(var(--video-width) / var(--photo-ratio, 1)), calc(100dvh - 56px - var(--frame-mat) * 2));
+  object-fit: contain;
+  background: #101914;
+  border: 1px solid #f3cf86;
+  border-radius: 3px;
+}
 @keyframes cabin-photo-return {
   from { background: #030805dc; backdrop-filter: blur(7px); }
   to { background: #03080500; backdrop-filter: blur(0); }

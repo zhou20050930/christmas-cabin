@@ -41,7 +41,7 @@ export function setupSharing(template, photos, music, additionalRanges = []) {
 
   button.addEventListener('click', async () => {
     if (uploadPhotos.disabled) {
-      status.textContent = '照片读取完成后即可导出。';
+      status.textContent = '照片/视频读取完成后即可导出。';
       return;
     }
 
@@ -49,8 +49,12 @@ export function setupSharing(template, photos, music, additionalRanges = []) {
     status.textContent = '正在准备分享文件…';
     try {
       const settings = Object.fromEntries([...rangeIds, ...additionalRanges].map((id) => [id, document.getElementById(id).valueAsNumber]));
-      const sharedPhotos = photos.sharedPhotos;
+      const media = photos.items;
       const track = music.sharedTrack;
+      const sharedPhotos = [];
+      for (const { kind, file, src, name } of media) {
+        sharedPhotos.push(kind === 'video' ? { kind, name, src: await readAsDataURL(file) } : { name, src });
+      }
       const sharedTrack = track && { name: track.name, src: track.src ?? await readAsDataURL(track.file) };
       // Filenames can contain HTML characters. Script data must not contain a literal closing tag.
       const data = JSON.stringify({ settings, photos: sharedPhotos, music: sharedTrack }).replaceAll('<', '\\u003c');

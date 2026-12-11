@@ -60,13 +60,14 @@
         <section id="resources" class="panel resources" aria-labelledby="resources-title" tabindex="-1" hidden>
           <div class="panel-header flex items-center justify-between gap-2">
             <h2 id="resources-title" class="panel-title">资源管理</h2>
-            <button id="clear-photos" class="clear-photos" type="button" hidden>清空照片</button>
           </div>
           <div class="asset-actions grid grid-cols-2 gap-2">
-            <input id="photo-input" type="file" accept="image/*" multiple hidden>
+            <input id="photo-input" type="file" accept="image/*,video/*,.mp4,.webm,.mov,.m4v,.ogv" multiple hidden>
             <input id="music-input" type="file" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg,.opus" hidden>
-            <button id="upload-photos" class="asset-button secondary-button" type="button" aria-describedby="photo-status">上传照片</button>
-            <button id="upload-music" class="asset-button secondary-button" type="button" aria-describedby="music-status">上传音乐</button>
+            <button id="upload-photos" class="asset-button secondary-button" type="button" aria-describedby="photo-status">添加照片/视频</button>
+            <button id="upload-music" class="asset-button secondary-button" type="button" aria-describedby="music-status">添加音乐</button>
+            <button id="remove-photos" class="asset-button secondary-button" type="button" aria-haspopup="dialog" aria-controls="media-dialog" disabled>删减照片/视频</button>
+            <button id="remove-music" class="asset-button secondary-button" type="button" aria-describedby="music-status" disabled>去除音乐</button>
           </div>
           <p id="photo-status" class="resource-status" role="status"></p>
           <p id="music-status" class="resource-status" role="status"></p>
@@ -86,19 +87,31 @@
         <section class="panel" aria-labelledby="share-title">
           <h2 id="share-title" class="panel-title">分享圣诞树</h2>
           <button id="share-tree" class="asset-button share-button secondary-button" type="button" aria-describedby="share-hint">导出分享 HTML</button>
-          <p id="share-hint" class="resource-status">文件包含当前参数及已添加的照片和音乐。</p>
+          <p id="share-hint" class="resource-status">文件包含当前参数及已添加的照片、视频和音乐。</p>
           <p id="share-status" class="resource-status" role="status"></p>
         </section>
       </aside>
     </main>
 
-    <dialog id="photo-dialog" class="photo-dialog" aria-label="查看照片">
+    <dialog id="media-dialog" aria-labelledby="media-title">
+      <form method="dialog" class="media-dialog-header">
+        <h2 id="media-title">删减照片/视频</h2>
+        <button class="secondary-button" type="submit" autofocus>关闭</button>
+      </form>
+      <ul id="media-list" aria-label="已添加的照片和视频"></ul>
+      <div class="media-dialog-actions">
+        <button id="remove-selected-media" class="secondary-button" type="button" disabled>删除所选</button>
+        <button id="clear-photos" class="secondary-button" type="button">删除全部</button>
+      </div>
+    </dialog>
+    <dialog id="photo-dialog" class="photo-dialog" aria-label="查看照片或视频">
       <div class="photo-frame">
         <span class="photo-sprig" aria-hidden="true"><i></i></span>
         <span class="photo-sprig" aria-hidden="true"><i></i></span>
         <span class="photo-star" aria-hidden="true"></span>
         <img id="photo-preview" alt="">
-        <button id="close-photo" class="close-photo" type="button" aria-label="关闭照片" autofocus>×</button>
+        <video id="video-preview" controls playsinline preload="metadata" hidden></video>
+        <button id="close-photo" class="close-photo" type="button" aria-label="关闭预览" autofocus>×</button>
       </div>
     </dialog>
     <!-- gesture license -->

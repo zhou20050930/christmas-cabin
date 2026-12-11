@@ -42,6 +42,7 @@ export function setupPanel() {
 export function setupMusic(sharedTrack) {
   const input = document.querySelector('#music-input');
   const upload = document.querySelector('#upload-music');
+  const remove = document.querySelector('#remove-music');
   const audio = document.querySelector('#music-audio');
   const player = document.querySelector('#music-player');
   const toggle = document.querySelector('#music-toggle');
@@ -56,17 +57,24 @@ export function setupMusic(sharedTrack) {
     toggle.setAttribute('aria-label', playing ? '暂停音乐' : '播放音乐');
   }
 
-  function unavailable() {
+  function clearTrack(message) {
     if (!url) return;
     const previous = url;
     url = undefined;
     track = undefined;
+    audio.pause();
     audio.removeAttribute('src');
     audio.load();
     if (previous.startsWith('blob:')) URL.revokeObjectURL(previous);
     player.hidden = true;
-    status.textContent = '无法播放此文件，请选择浏览器支持的音频格式。';
+    remove.disabled = true;
+    trackName.textContent = '';
+    trackName.removeAttribute('title');
+    syncButton();
+    status.textContent = message;
   }
+
+  const unavailable = () => clearTrack('无法播放此文件，请选择浏览器支持的音频格式。');
 
   function play() {
     const source = url;
@@ -87,10 +95,15 @@ export function setupMusic(sharedTrack) {
     trackName.title = next.name;
     status.textContent = autoplay ? '' : '点击播放按钮开始音乐。';
     player.hidden = false;
+    remove.disabled = false;
     if (autoplay) play();
   }
 
   upload.addEventListener('click', () => input.click());
+  remove.addEventListener('click', () => {
+    clearTrack('已去除音乐。');
+    upload.focus();
+  });
   input.addEventListener('change', () => {
     const file = input.files[0];
     input.value = '';

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bindRange, setupMusic, setupPanel } from '../../christmas-tree/src/controls.js';
 import { setupGestures } from '../../christmas-tree/src/gestures.js';
-import { setupPhotoUploads } from '../../christmas-tree/src/photos.js';
+import { setupMediaUploads } from '../../christmas-tree/src/photos.js';
 import { readShareData, setupSharing } from '../../christmas-tree/src/share.js';
 import { ROOM_WIDTH, ROOM_HEIGHT, treeParts, treePlacement } from './objects.js';
 import { mountRoom } from './room.js';
@@ -447,7 +447,7 @@ function start() {
 
   setupGestures(setScattered, rotateTree, Boolean(software),
     (point) => exterior.stage ? undefined : photoFlight.pickNearest(point), photoFlight.releasePinch);
-  setupPhotoUploads(photos, schedule, shared.photos);
+  setupMediaUploads(photos, schedule, shared.photos, photoFlight.open);
   const music = setupMusic(shared.music);
   bindRange('particle-density', (value) => { setDensity(value / 100); schedule(); });
   bindRange('snow-speed', (value) => { snowSpeed = config.snow.speed * value / 100; }, (value) => (value / 100).toFixed(1) + '×');
