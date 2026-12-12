@@ -331,25 +331,6 @@
   transform: translate(-50%, -50%);
   filter: drop-shadow(0 2px 2px #04180d);
 }
-.frame-spark {
-  position: absolute;
-  top: 50%;
-  left: var(--mid);
-  width: calc(var(--frame-mat) * .65);
-  height: calc(var(--frame-mat) * 2.4);
-  max-height: 80%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, #ffc25772, transparent),
-    linear-gradient(transparent, currentColor, transparent) center / 1px 100% no-repeat;
-}
-.frame-spark + .frame-spark { left: auto; right: var(--mid); transform: translate(50%, -50%); }
-.frame-spark::before {
-  content: "";
-  position: absolute;
-  inset: 30% 0;
-  clip-path: polygon(50% 0, 59% 42%, 100% 50%, 59% 58%, 50% 100%, 41% 58%, 0 50%, 41% 42%);
-  background: linear-gradient(#e7a748, #ffffdc 50%, #e7a748);
-}
 .frame-finial {
   position: absolute;
   left: 50%;
@@ -364,8 +345,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .cabin-shell[data-running] ~ #photo-dialog[open] .frame-spark::before { animation: frame-twinkle 3.8s ease-in-out infinite; }
-  .cabin-shell[data-running] ~ #photo-dialog[open] .frame-spark + .frame-spark::before { animation-delay: -1.9s; }
   .cabin-shell[data-running] ~ #photo-dialog[open] .frame-north-star {
     transform-box: fill-box;
     transform-origin: center;

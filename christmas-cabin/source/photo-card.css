@@ -11,8 +11,9 @@
 }
 .frame-tilt[data-dragging] { cursor: grabbing; transition: none; }
 .photo-frame {
-  --available-width: calc(100vw - 50px - var(--frame-mat) * 2);
-  --available-height: calc(100dvh - 78px - var(--frame-mat) * 2);
+  --frame-mat: min(clamp(22px, 5vw, 39px), 9dvh);
+  --available-width: max(1px, calc(100vw - 50px - var(--frame-mat) * 2));
+  --available-height: max(1px, calc(100dvh - 78px - var(--frame-mat) * 2));
   transition: transform .76s cubic-bezier(.44, .04, .26, 1);
 }
 #photo-dialog[data-flipped] .photo-frame { transform: rotateY(180deg); }
@@ -101,7 +102,7 @@
 .card-glimmers { inset: 0; width: 100%; height: 100%; fill: var(--accent); }
 .card-message {
   z-index: 1;
-  width: 100%;
+  inset-inline: 5%;
   text-align: center;
   color: var(--ink);
   font-family: Cormorant, Georgia, serif;
@@ -109,18 +110,42 @@
 .card-title {
   font-size: min(10.5cqw, 20cqh);
   line-height: .94;
-  white-space: nowrap;
+  text-wrap: balance;
   font-weight: 500;
   letter-spacing: -.04em;
 }
+.card-title em { display: inline-block; }
 .card-message svg { width: min(25cqw, 37cqh); margin: 1.8cqh auto; color: var(--accent); fill: currentColor; }
 .card-message p {
   margin: 0;
-  font: 500 min(2.3cqw, 4.15cqh)/1.4 "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  font: 500 clamp(10px, min(2.3cqw, 4.15cqh), 22px)/1.4 "Songti SC", "STSong", "Noto Serif CJK SC", serif;
   letter-spacing: .15em;
   text-indent: .15em;
 }
 .card-message p span { display: inline-block; }
+
+/* Stretch only the ground. Illustrated objects keep their own proportions. */
+.card-landscape {
+  inset: auto 0 0;
+  height: calc(var(--scenery-width) * var(--scenery-ratio));
+}
+.card-landscape > svg { position: absolute; bottom: 0; height: 100%; }
+.card-ground { width: 100%; }
+.card-village, .card-woods {
+  left: 50%;
+  width: var(--scenery-width);
+  max-width: none;
+  transform: translateX(-50%);
+}
+.card-fringe {
+  display: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: max(0px, calc((100% - var(--scenery-width)) / 2));
+}
+.card-fringe-end { left: auto; right: 0; transform: scaleX(-1); }
+.card-fringe svg { position: absolute; width: auto; transform: translateX(-50%); }
+
 .christmas-card[data-theme="night"] {
   --ink: #fff4cc;
   --accent: #ffdf9f;
@@ -140,8 +165,10 @@
 .card-sleigh { width: min(24cqw, 40cqh); top: 22%; right: 2%; }
 [data-theme="night"] .card-message { top: 11%; text-shadow: 0 3px 12px #122042; }
 .card-mountains { width: 100%; height: 44%; bottom: 0; }
-.card-village, .card-woods { left: 50%; bottom: 0; transform: translateX(-50%); max-width: none; }
-.card-village { width: min(100%, 178cqh); }
+.card-landscape-night {
+  --scenery-width: min(100cqw, 178cqh);
+  --scenery-ratio: .35;
+}
 .card-smoke { opacity: .32; }
 .card-snow {
   inset: -160px 0 0;
@@ -171,7 +198,7 @@
   box-shadow: 0 0 0 .55cqmin #0001, 0 0 0 .72cqmin var(--accent);
   opacity: .72;
 }
-[data-theme="bells"] .card-message { width: 46%; top: 52%; left: 2%; transform: translateY(-50%); }
+[data-theme="bells"] .card-message { width: 46%; top: 52%; left: 2%; right: auto; transform: translateY(-50%); }
 [data-theme="bells"] .card-title { line-height: 1; font-size: min(11cqw, 21cqh); }
 [data-theme="bells"] em { display: block; padding-left: 9%; }
 [data-theme="bells"] .card-message svg { margin: 4cqh auto 2.6cqh; }
@@ -188,8 +215,12 @@
 [data-theme="train"] .card-title { font-size: min(9cqw, 17cqh); }
 [data-theme="train"] em { color: #a62432; }
 [data-theme="train"] .card-glimmers { opacity: .45; }
-.card-baubles { top: 0; width: 100%; fill: #bb7a2d; color: #ffe59c; }
-.card-woods { width: min(100%, 188cqh); }
+.card-baubles { top: 0; left: 0; width: min(33cqw, 72cqh); fill: #bb7a2d; color: #ffe59c; }
+.card-baubles-end { left: auto; right: 0; transform: scaleX(-1); }
+.card-landscape-train {
+  --scenery-width: min(100cqw, 188cqh);
+  --scenery-ratio: .275;
+}
 .card-center-tree { display: none; }
 .card-track {
   width: calc(100% + 4.5cqh);
@@ -198,7 +229,13 @@
   border-block: .45cqh solid #704332;
   background: repeating-linear-gradient(90deg, transparent 0 3cqh, #99553b 3cqh 4.5cqh);
 }
-.card-express { bottom: 6%; width: min(60cqw, 98cqh); left: 20%; }
+.card-express {
+  --travel: 4%;
+  bottom: 6%;
+  width: min(60cqw, 98cqh);
+  left: 50%;
+  transform: translateX(-50%);
+}
 .card-steam { opacity: .45; }
 
 /* Stack the scene and type for square and portrait photos. */
@@ -209,23 +246,23 @@
   [data-theme="night"] .card-message { top: 12%; }
   .card-moon { top: 40%; right: 15%; width: 15cqw; }
   .card-sleigh { top: 43%; right: 6%; width: 36cqw; }
-  .card-village { width: min(156%, 123cqh); }
+  .card-landscape-night { --scenery-width: min(156cqw, 123cqh); }
   .card-mountains { height: 31%; }
-  [data-theme="bells"] .card-message { width: 100%; top: 21%; left: 0; }
+  [data-theme="bells"] .card-message { width: auto; top: 21%; inset-inline: 5%; }
   [data-theme="bells"] em { display: inline; padding: 0; }
   [data-theme="bells"] .card-message svg { margin: 1.6cqh auto; }
   .card-bells { top: 36%; right: 7%; width: 86%; height: 60%; }
   [data-theme="train"] .card-message { top: 21%; }
   [data-theme="train"] .card-title { font-size: 11.4cqw; }
-  .card-woods { width: min(164%, 174cqh); }
+  .card-landscape-train { --scenery-width: min(164cqw, 174cqh); }
   .card-center-tree { display: inline; }
-  .card-express { width: 78%; left: 11%; }
+  .card-express { width: 78%; }
   .card-baubles { top: -1%; }
 }
 @container (max-aspect-ratio: 4/5) {
   .card-message p { font-size: 4.75cqw; }
   [data-theme="night"] .card-message { top: 16%; }
-  .card-village { width: min(220%, 126cqh); }
+  .card-landscape-night { --scenery-width: min(220cqw, 126cqh); }
   .card-mountains { height: 38%; }
   .card-sleigh { top: 42%; width: 48cqw; }
   [data-theme="bells"] .card-message { top: 24%; }
@@ -233,15 +270,69 @@
   [data-theme="train"] .card-message { top: 18%; }
   [data-theme="train"] .card-title { font-size: 18cqw; line-height: .84; }
   [data-theme="train"] em { display: block; }
-  .card-woods { width: min(235%, 173cqh); }
-  .card-express { width: 90%; left: 5%; }
+  .card-landscape-train { --scenery-width: min(235cqw, 173cqh); }
+  .card-express { width: 90%; }
 }
-@container (max-width: 440px) {
-  .card-message p { font-size: max(10px, 2.8cqw); letter-spacing: .04em; text-indent: .04em; }
-  [data-theme="bells"] .card-message svg { margin-block: 1.8cqh; }
+@container (max-aspect-ratio: 1/2) {
+  [data-theme="night"] .card-message { top: 22%; }
+  .card-landscape-night { --scenery-width: min(275cqw, 126cqh); }
+  .card-mountains { height: 49%; }
+  [data-theme="bells"] .card-message { top: 26%; }
+  .card-bells { top: 44%; height: min(47cqh, 105cqw); }
+  .card-bough { width: 42cqw; }
+  [data-theme="train"] .card-message { top: 28%; }
+  .card-landscape-train { --scenery-width: min(360cqw, 170cqh); }
+  .card-baubles { width: 41cqw; }
+}
+/* Panoramas keep the lettering and the scene scaled to the short edge. */
+@container (min-aspect-ratio: 5/2) {
+  .card-fringe { display: block; }
+  [data-theme="bells"] .card-message { width: 50%; left: 7%; }
+  [data-theme="bells"] .card-title { font-size: min(8cqw, 30cqh); }
+  [data-theme="bells"] em { display: inline-block; padding: 0; }
+  [data-theme="bells"] .card-message svg { margin-block: 2.8cqh; }
+  .card-bells { right: 5%; width: 38%; }
+  .card-bough { width: min(35cqw, 102cqh); }
+  [data-theme="train"] .card-message { top: 9%; }
+  [data-theme="train"] .card-title { font-size: min(8.2cqw, 21cqh); }
+  .card-baubles { width: min(28cqw, 91cqh); }
+  .card-express { --travel: min(10cqw, 34cqh); width: min(62cqw, 150cqh); }
 }
 @container (max-width: 440px) and (max-aspect-ratio: 5/4) {
-  .card-message p { font-size: max(10px, 4.5cqw); }
+  .card-message p { font-size: max(10px, 4.5cqw); letter-spacing: .04em; }
+}
+
+/* In short browser windows, leave room for both lines of the greeting. */
+@container (max-height: 115px) {
+  .christmas-card[data-theme] .card-message {
+    inset: 50% auto auto 4%;
+    width: 56%;
+    transform: translateY(-50%);
+  }
+  .christmas-card[data-theme] .card-title { font-size: min(8cqw, 27cqh); }
+  .christmas-card[data-theme] .card-title em { display: inline-block; padding: 0; }
+  .christmas-card[data-theme] .card-message svg { display: none; }
+  .christmas-card[data-theme] .card-message p {
+    font-size: clamp(8px, 12cqh, 11px);
+    line-height: 1.35;
+    margin-top: 4px;
+    letter-spacing: .02em;
+  }
+  .card-bells { inset: 8% 2% auto auto; width: 38%; height: 84%; }
+  .card-moon { top: 8%; right: 16%; }
+  .card-sleigh { top: 22%; right: 3%; }
+  .card-landscape-night { --scenery-width: min(100cqw, 112cqh); }
+  .card-village { left: auto; right: 1%; transform: none; }
+  .card-baubles { width: min(22cqw, 52cqh); }
+  .card-express { --travel: 3%; bottom: 10%; width: min(37cqw, 160cqh); left: 78%; }
+}
+@container (max-height: 115px) and (max-aspect-ratio: 2/1) {
+  .christmas-card[data-theme] .card-message { inset: 8% 4% auto; width: auto; transform: none; }
+  .card-bells { inset: auto 22% 2% auto; width: 56%; height: 43%; }
+  .card-moon { top: 37%; }
+  .card-sleigh { top: 45%; width: min(24cqw, 39cqh); }
+  .card-village { left: 50%; right: auto; transform: translateX(-50%); }
+  .card-express { bottom: 7%; left: 50%; width: min(70cqw, 123cqh); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -285,5 +376,8 @@
   24% { opacity: .9; }
   100% { opacity: 0; transform: translate(-116px, -78px) scale(2.4); }
 }
-@keyframes card-ride { 0%, 100% { transform: translateX(-4%); } 50% { transform: translateX(4%); } }
+@keyframes card-ride {
+  0%, 100% { transform: translateX(calc(-50% - var(--travel))); }
+  50% { transform: translateX(calc(-50% + var(--travel))); }
+}
 @keyframes card-track { to { transform: translateX(-4.5cqh); } }
