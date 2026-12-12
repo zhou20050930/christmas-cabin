@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mountPhotoCard } from './photo-card.js';
 
 const turn = 2 * Math.PI;
 const basePose = 'perspective(950px) translate3d(0px,0px,0px) rotateZ(0deg) rotateY(0deg) scale(1,1)';
@@ -7,7 +8,8 @@ const lerp = THREE.MathUtils.lerp;
 
 export function mountPhotoFlight({ photos, canvas, camera, scene, preference, config, requestFrame }) {
   const dialog = document.querySelector('#photo-dialog');
-  const frame = dialog.querySelector('.photo-frame');
+  const frame = dialog.querySelector('.photo-stage');
+  const photoCard = mountPhotoCard(dialog);
   const preview = document.querySelector('#photo-preview');
   const video = document.querySelector('#video-preview');
   const material = new THREE.MeshBasicMaterial({
@@ -62,6 +64,7 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
       return;
     }
     selected = photo;
+    photoCard.prepare(photo.card);
     const isVideo = photo.kind === 'video';
     const media = isVideo ? video : preview;
     preview.hidden = isVideo;
@@ -93,7 +96,6 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     photos.lift(photo);
     if (preference.matches || direct || (viaPinch && photo.kind === 'video')) {
       show(photo, false);
-      requestFrame();
       return true;
     }
     photo.sprite.getWorldPosition(source);
@@ -204,6 +206,7 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     }
     const arriving = animation?.playState === 'running';
     returning = true;
+    photoCard.release();
     const style = getComputedStyle(frame);
     const start = { transform: style.transform === 'none' ? basePose : style.transform, opacity: style.opacity, offset: 0 };
     animation?.cancel();
@@ -227,6 +230,7 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     }
     animation?.cancel();
     animation = undefined;
+    photoCard.reset();
     selected = undefined;
     returning = false;
     openedWithPinch = false;
@@ -256,11 +260,9 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return;
     cancelOrbit();
   });
-  canvas.addEventListener('pointermove', (event) => {
-    canvas.style.cursor = photos.pick(event.clientX, event.clientY, canvas, camera) ? 'zoom-in' : '';
-  });
   addEventListener('pagehide', () => video.pause());
   return { pick, pickNearest, releasePinch, cancelOrbit, update,
     open(photo) { cancelOrbit(); return start(photo, false, true); },
+    get previewing() { return dialog.open; },
     get orbiting() { return Boolean(orbit); } };
 }

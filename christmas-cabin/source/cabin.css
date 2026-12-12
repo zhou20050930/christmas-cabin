@@ -287,12 +287,98 @@
   .author-codes figure { width: min(100%, 300px); }
 }
 
+.photo-frame {
+  --brass: linear-gradient(128deg, #975421, #fff2b4 10%, #bd7a39 27%, #ffe19c 46%, #9b5c29 71%, #ffdc85 94%, #844523);
+  overflow: visible;
+  background:
+    radial-gradient(ellipse at 50% 0, #45704a55, transparent 66%),
+    repeating-linear-gradient(125deg, #ffecab08 0 1px, transparent 1px 4px),
+    linear-gradient(140deg, #205441, #092b23 48%, #163c2d);
+  box-shadow: 0 21px 68px #010703cd, 0 0 0 1px #ffe4a4, 0 0 0 4px #671d29, 0 0 0 5px #c99352,
+    inset 0 0 0 1px #ffe6a6, inset 0 0 15px #071910;
+}
+.photo-frame::before { inset: 3px; padding: 3px; background: var(--brass); }
+.photo-frame::after { inset: 8px; border-color: #e9b56077; border-radius: 8px; }
+.photo-stage .close-photo { top: -16px; right: -16px; color: #fff2ca; background-color: #531b23; }
+.photo-stage .close-photo:hover { background-color: #84283b; }
+.frame-trim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  color: #ffdc87;
+  --mid: calc(var(--frame-mat) / 2 + 1px);
+}
+.frame-trim .photo-sprig {
+  width: 78px;
+  left: 1px;
+  top: 2px;
+  transform-origin: 0 0;
+  transform: scale(var(--sprig-scale, 1));
+}
+.frame-trim .photo-sprig + .photo-sprig {
+  inset: calc(100% - 2px) auto auto calc(100% - 1px);
+  transform: rotate(180deg) scale(var(--sprig-scale, 1));
+}
+@media (max-width: 680px) {
+  .frame-trim { --sprig-scale: .68; }
+}
+.frame-crest {
+  position: absolute;
+  width: min(210px, calc(100% - 100px), calc(var(--frame-mat) * 5.5));
+  left: 50%;
+  top: calc(var(--mid) - 7px);
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 2px 2px #04180d);
+}
+.frame-spark {
+  position: absolute;
+  top: 50%;
+  left: var(--mid);
+  width: calc(var(--frame-mat) * .65);
+  height: calc(var(--frame-mat) * 2.4);
+  max-height: 80%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, #ffc25772, transparent),
+    linear-gradient(transparent, currentColor, transparent) center / 1px 100% no-repeat;
+}
+.frame-spark + .frame-spark { left: auto; right: var(--mid); transform: translate(50%, -50%); }
+.frame-spark::before {
+  content: "";
+  position: absolute;
+  inset: 30% 0;
+  clip-path: polygon(50% 0, 59% 42%, 100% 50%, 59% 58%, 50% 100%, 41% 58%, 0 50%, 41% 42%);
+  background: linear-gradient(#e7a748, #ffffdc 50%, #e7a748);
+}
+.frame-finial {
+  position: absolute;
+  left: 50%;
+  bottom: var(--mid);
+  width: calc(var(--frame-mat) * .29);
+  aspect-ratio: 1;
+  transform: translate(-50%, 50%) rotate(45deg);
+  background: #9a2437;
+  border: 1px solid #ffe5a2;
+  box-shadow: 0 0 0 2px #643826, 0 0 0 3px #d99e50,
+    14px -14px 0 -3px currentColor, -14px 14px 0 -3px currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cabin-shell[data-running] ~ #photo-dialog[open] .frame-spark::before { animation: frame-twinkle 3.8s ease-in-out infinite; }
+  .cabin-shell[data-running] ~ #photo-dialog[open] .frame-spark + .frame-spark::before { animation-delay: -1.9s; }
+  .cabin-shell[data-running] ~ #photo-dialog[open] .frame-north-star {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: frame-twinkle 4.8s ease-in-out infinite;
+  }
+}
+@keyframes frame-twinkle {
+  0%, 100% { transform: scale(.82); opacity: .65; }
+  48% { transform: scale(1.04); opacity: 1; }
+}
 #photo-dialog[data-returning]::backdrop { animation: cabin-photo-return var(--photo-return-time) ease-out both; }
 #video-preview {
   z-index: 1;
-  --video-width: min(var(--photo-width, 320px), 920px, calc(100vw - 50px - var(--frame-mat) * 2));
-  width: var(--video-width);
-  height: min(calc(var(--video-width) / var(--photo-ratio, 1)), calc(100dvh - 56px - var(--frame-mat) * 2));
   object-fit: contain;
   background: #101914;
   border: 1px solid #f3cf86;
@@ -305,6 +391,9 @@
 
 .cabin-bulb { animation: cabin-bulb var(--wall-light-period) var(--delay) ease-in-out infinite paused; }
 .cabin-shell[data-running] .cabin-bulb { animation-play-state: running; }
+body:has(> #photo-dialog[open]) .cabin-shell :is(.cabin-bulb, .candle-light > ellipse) {
+  animation-play-state: paused;
+}
 
 @keyframes cabin-bulb {
   0%, 100% { opacity: var(--wall-light-min); }

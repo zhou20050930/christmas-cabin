@@ -7,10 +7,12 @@ import { fileURLToPath } from 'node:url';
 const tree = new URL('../../christmas-tree/', import.meta.url);
 const requireTree = createRequire(new URL('package.json', tree));
 const { build } = requireTree('esbuild');
-const [template, oldOutput, css, hotspotCss, backdrop, stockingSource, wechat, alipay, license, config, script] = await Promise.all([
+const [template, oldOutput, photoDialog, css, cardCss, hotspotCss, backdrop, stockingSource, wechat, alipay, license, config, script] = await Promise.all([
   readFile(new URL('src/index.html', tree), 'utf8'),
   readFile(new URL('dist/index.html', tree), 'utf8'),
+  readFile(new URL('./photo-dialog.html', import.meta.url), 'utf8'),
   readFile(new URL('./cabin.css', import.meta.url), 'utf8'),
+  readFile(new URL('./photo-card.css', import.meta.url), 'utf8'),
   readFile(new URL('./hotspots.css', import.meta.url), 'utf8'),
   readFile(new URL('./cabin-clean.webp', import.meta.url)),
   readFile(new URL('./cabin.webp', import.meta.url)),
@@ -89,7 +91,9 @@ result = replace(result, treeSizeField, `<div class="range-field">
             <input id="background-brightness" type="range" min="25" max="125" value="${brightness}" step="1">
           </div>
           ${treeSizeField}`);
-result = replace(result, '<dialog id="photo-dialog"', `
+const basePhotoDialog = result.match(/    <dialog id="photo-dialog"[\s\S]*?<\/dialog>/)?.[0];
+if (!basePhotoDialog) throw new Error('模板缺少原来的照片预览。');
+result = replace(result, basePhotoDialog, `
     <dialog id="egg-dialog" aria-labelledby="egg-title">
       <header class="egg-header">
         <h2 id="egg-title">圣诞小屋彩蛋</h2>
@@ -150,8 +154,8 @@ result = replace(result, '<dialog id="photo-dialog"', `
         </div>
       </section>
     </dialog>
-    <dialog id="photo-dialog"`);
-result = replace(result, '<!-- styles -->', oldStyles + '\n    <style>\n' + css + '\n' + hotspotCss + '\n    </style>');
+${photoDialog.trimEnd()}`);
+result = replace(result, '<!-- styles -->', oldStyles + '\n    <style>\n' + [css, cardCss, hotspotCss].join('\n') + '\n    </style>');
 result = replace(result, '<!-- gesture license -->', '<!-- ' + license.replaceAll('--', '- -') + ' -->');
 const configBlock = '<script type="application/json" id="cabin-animation-config">\n' +
   JSON.stringify(animationConfig, null, 2).replaceAll('<', '\\u003c') + '\n</script>';

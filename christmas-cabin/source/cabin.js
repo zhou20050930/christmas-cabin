@@ -168,7 +168,10 @@ function start() {
       hotspots.clearHints();
       projectionDirty = true;
       previousFrame = nextTreePaint = nextRoomPaint = 0;
-      if (exterior.stage) photoFlight.cancelOrbit();
+      if (exterior.stage) {
+        canvas.style.cursor = '';
+        photoFlight.cancelOrbit();
+      }
     },
   });
   shadow.hidden = false;
@@ -248,13 +251,13 @@ function start() {
     shadow.style.setProperty('--fire-shadow', roomEnergy * contact);
     shadow.style.setProperty('--tree-bounce', contact * (.82 + .18 * Math.sin(roomTime * 1.28)));
     decorations.update(roomTime, scatter, now, hotspots.spots, preference.matches, viewport.treeScale);
-    tree.updateMatrixWorld();
-    photos.update();
-    hotspots.layoutTree(scatter);
+    photos.update(preference.matches ? 0 : roomTime);
     star.visible = scatter < .99;
     star.scale.setScalar(1 - scatter);
     photoFlight.update(now);
     renderer.render(scene, camera);
+    // 复用本帧渲染时已更新的树和挂件世界矩阵。
+    hotspots.layoutTree(scatter);
   }
 
   function resize() {
@@ -317,6 +320,12 @@ function start() {
 
   function animate(now) {
     frameId = 0;
+    if (photoFlight.previewing) {
+      // 隐藏已取下的挂件后停止连续重绘，关掉预览时由 restorePhoto 恢复调度。
+      render(now);
+      previousFrame = nextTreePaint = nextRoomPaint = 0;
+      return;
+    }
     if (exterior.stage) {
       const busy = hotspots.update(now);
       if (now >= nextTreePaint - 1) {
@@ -405,6 +414,23 @@ function start() {
     if (software) treeInterval = 1000 / (active ? config.quality.software.interactiveFps : config.quality.software.fps);
   }
 
+  let hoverFrame = 0;
+  let hoverX, hoverY;
+  canvas.addEventListener('pointermove', (event) => {
+    if (exterior.stage || event.pointerType === 'touch' || !photos.count) return;
+    hoverX = event.clientX;
+    hoverY = event.clientY;
+    if (!hoverFrame) hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0;
+      const hovered = !exterior.stage && !photoFlight.previewing && photos.pick(hoverX, hoverY, canvas, camera);
+      canvas.style.cursor = hovered ? 'zoom-in' : '';
+    });
+  });
+  canvas.addEventListener('pointerleave', () => {
+    cancelAnimationFrame(hoverFrame);
+    hoverFrame = 0;
+    canvas.style.cursor = '';
+  });
   cabin.addEventListener('pointermove', (event) => {
     if (exterior.stage || !interactive || preference.matches || event.pointerType === 'touch') return;
     const { width, height } = viewport;

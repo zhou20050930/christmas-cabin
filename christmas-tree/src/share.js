@@ -52,8 +52,8 @@ export function setupSharing(template, photos, music, additionalRanges = []) {
       const media = photos.items;
       const track = music.sharedTrack;
       const sharedPhotos = [];
-      for (const { kind, file, src, name } of media) {
-        sharedPhotos.push(kind === 'video' ? { kind, name, src: await readAsDataURL(file) } : { name, src });
+      for (const { kind, file, src, name, card } of media) {
+        sharedPhotos.push(kind === 'video' ? { kind, name, card, src: await readAsDataURL(file) } : { name, card, src });
       }
       const sharedTrack = track && { name: track.name, src: track.src ?? await readAsDataURL(track.file) };
       // Filenames can contain HTML characters. Script data must not contain a literal closing tag.

@@ -6,6 +6,17 @@ const slots = [
   [0.29, 0.86], [0.62, 0.74], [0.41, 0.83], [0.19, 0.89],
 ];
 
+const frameBorder = 28;
+const cardStyles = ['night', 'bells', 'train'];
+
+function chooseCard(items) {
+  // Balance the collection while keeping each existing pairing stable after removals.
+  const counts = cardStyles.map(style => items.filter(item => item.card === style).length);
+  const least = Math.min(...counts);
+  const options = cardStyles.filter((_, index) => counts[index] === least);
+  return options[Math.floor(Math.random() * options.length)];
+}
+
 function framePhoto(image) {
   const video = image instanceof HTMLVideoElement;
   const imageWidth = video ? image.videoWidth : image.naturalWidth || image.width;
@@ -16,34 +27,27 @@ function framePhoto(image) {
   canvas.height = Math.round(512 / Math.max(ratio, 1));
   const { width, height } = canvas;
   const ctx = canvas.getContext('2d');
-  const border = 22;
+  const border = frameBorder;
   const backing = ctx.createLinearGradient(0, 0, width, height);
-  backing.addColorStop(0, '#fff0bd');
-  backing.addColorStop(0.55, '#e6bf77');
-  backing.addColorStop(1, '#a8753b');
+  backing.addColorStop(0, '#fff2bb');
+  backing.addColorStop(.28, '#be813c');
+  backing.addColorStop(.48, '#fff0ae');
+  backing.addColorStop(.74, '#b67734');
+  backing.addColorStop(1, '#ffd981');
   ctx.beginPath();
   if (ctx.roundRect) ctx.roundRect(1, 1, width - 2, height - 2, 15);
   else ctx.rect(1, 1, width - 2, height - 2);
   ctx.fillStyle = backing;
   ctx.fill();
-  ctx.save();
-  ctx.clip();
-  ctx.strokeStyle = '#9b243d';
-  ctx.lineWidth = 6;
-  for (let x = -height; x < width; x += 16) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x + height, height);
-    ctx.stroke();
-  }
-  ctx.restore();
-  ctx.fillStyle = '#18372a';
-  ctx.fillRect(9, 9, width - 18, height - 18);
-  ctx.strokeStyle = '#b58c53';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(13, 13, width - 26, height - 26);
-  ctx.fillStyle = '#e6bf77';
-  ctx.fillRect(border - 2, border - 2, width - 2 * border + 4, height - 2 * border + 4);
+  ctx.fillStyle = '#711f2d';
+  ctx.fillRect(7, 7, width - 14, height - 14);
+  ctx.fillStyle = '#103c2e';
+  ctx.fillRect(12, 12, width - 24, height - 24);
+  ctx.strokeStyle = backing;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(12, 12, width - 24, height - 24);
+  ctx.fillStyle = backing;
+  ctx.fillRect(border - 5, border - 5, width - 2 * border + 10, height - 2 * border + 10);
   ctx.fillStyle = '#101b14';
   ctx.fillRect(border, border, width - 2 * border, height - 2 * border);
 
@@ -66,6 +70,25 @@ function framePhoto(image) {
     ctx.lineTo(width / 2 - 13, height / 2 + 23);
     ctx.fill();
   }
+
+  // Paint the brass star into the shared thumbnail and flying card texture only once.
+  ctx.save();
+  ctx.translate(width / 2, 21);
+  ctx.fillStyle = '#852338';
+  ctx.beginPath();
+  ctx.arc(0, 0, 19, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f8ce74';
+  ctx.stroke();
+  ctx.fillStyle = '#fff3b1';
+  ctx.beginPath();
+  for (let i = 0; i < 4; i += 1) {
+    ctx.lineTo(0, -18);
+    ctx.lineTo(4, -4);
+    ctx.rotate(Math.PI / 2);
+  }
+  ctx.fill();
+  ctx.restore();
 
   for (const [x, y, angle] of [[15, 15, 0], [width - 15, height - 15, Math.PI]]) {
     ctx.save();
@@ -173,16 +196,16 @@ function readMedia(file) {
   return readVideo(video, file.name);
 }
 
-async function readSharedMedia({ src, name, kind }) {
+async function readSharedMedia({ src, name, kind, card }) {
   if (typeof src !== 'string') throw new Error('Invalid shared media');
   if (kind === 'video') {
     if (!/^data:video\/[a-z0-9.+-]+;base64,/i.test(src)) throw new Error('Invalid shared video');
     const response = await fetch(src);
-    return readVideo(await response.blob(), name);
+    return { ...await readVideo(await response.blob(), name), card };
   }
   if (!/^data:image\/(webp|png|jpeg);base64,/.test(src)) throw new Error('Invalid shared photo');
   const image = await decodePhoto(src);
-  return { src, name, canvas: framePhoto(image), width: image.naturalWidth, height: image.naturalHeight };
+  return { src, name, card, canvas: framePhoto(image), width: image.naturalWidth, height: image.naturalHeight };
 }
 
 export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniforms) {
@@ -223,7 +246,7 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
     return best;
   }
 
-  function makeSprite(canvas, slot) {
+  function makeOrnament(canvas, slot) {
     const [, size] = slots[slot];
     const longest = Math.max(canvas.width, canvas.height);
     const texture = new THREE.CanvasTexture(canvas);
@@ -235,11 +258,31 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
       depthWrite: false,
       rotation: [0.055, 0.105, -0.08, -0.04][slot % 4],
     }));
+    // Light the rim in the existing sprite draw. No extra meshes or per-frame texture uploads.
+    const glint = { value: -1 };
+    sprite.material.onBeforeCompile = (shader) => {
+      shader.uniforms.uGlint = glint;
+      shader.fragmentShader = 'uniform float uGlint;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+        #include <map_fragment>
+        vec2 sizePx = vec2(textureSize(map, 0));
+        vec2 edge = min(vMapUv, 1.0 - vMapUv) * sizePx;
+        float rim = 1.0 - smoothstep(${frameBorder - 5}.0, ${frameBorder}.0, min(edge.x, edge.y));
+        // Measure clockwise from the upper left, wrapping smoothly across the seam.
+        vec2 p = vec2(vMapUv.x, 1.0 - vMapUv.y) * sizePx;
+        float halfLap = sizePx.x + sizePx.y;
+        float along = edge.y < edge.x
+          ? (vMapUv.y > 0.5 ? p.x : halfLap + sizePx.x - p.x)
+          : (vMapUv.x > 0.5 ? sizePx.x + p.y : 2.0 * halfLap - p.y);
+        float d = abs(along - uGlint * 2.0 * halfLap);
+        float shine = uGlint < 0.0 ? 0.0 : 1.0 - smoothstep(0.0, 96.0, min(d, 2.0 * halfLap - d));
+        diffuseColor.rgb += vec3(1.0, 0.72, 0.32) * (rim * shine);
+      `);
+    };
     sprite.renderOrder = 4;
     sprite.frustumCulled = false;
     sprite.visible = false;
     sprite.scale.set(size * canvas.width / longest, size * canvas.height / longest, 1);
-    return sprite;
+    return { sprite, glint, tilt: sprite.material.rotation, phase: slot * 2.4 };
   }
 
   function replaceParticle(particle, replaced) {
@@ -268,9 +311,10 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
     if (!active.length) firstAngle = tree.rotation.y + Math.PI / 2;
     for (const { particle } of active) replaceParticle(particle, false);
     for (const { canvas, ...item } of media) {
-      const sprite = makeSprite(canvas, active.length);
-      tree.add(sprite);
-      active.push({ ...item, sprite });
+      if (!cardStyles.includes(item.card)) item.card = chooseCard(active);
+      const ornament = makeOrnament(canvas, active.length);
+      tree.add(ornament.sprite);
+      active.push({ ...item, ...ornament });
     }
     placeMedia();
   }
@@ -292,7 +336,8 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
     placeMedia();
   }
 
-  function update() {
+  function update(time) {
+    if (!active.length) return;
     const yaw = tree.rotation.y;
     const cosine = Math.cos(yaw);
     const sine = Math.sin(yaw);
@@ -300,7 +345,7 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
     const width = uniforms.uScatterWidth.value;
     const arc = Math.sin(spread * 3.141593) * 0.13;
     const scattered = THREE.MathUtils.smoothstep(spread, 0.10, 0.52);
-    for (const { sprite, particle, target } of active) {
+    for (const { sprite, particle, target, tilt, phase, glint } of active) {
       const [x, y, z] = particle.position;
       const dx = target[0] * width - x;
       const dy = target[1] - y;
@@ -311,18 +356,28 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
       const front = THREE.MathUtils.smoothstep(facing, -0.04, 0.40);
       sprite.material.opacity = THREE.MathUtils.lerp(front, 1, scattered);
       sprite.visible = sprite !== lifted && sprite.material.opacity > 0.005;
+      // Only the scene clock drives the sway. Picking and cancelling a flight keep the current pose.
+      if (time !== undefined) {
+        sprite.material.rotation = tilt + (time ? .055 * Math.sin(time * 1.65 + phase) : 0);
+        glint.value = time ? ((time + phase) % 7) / 7 : -1;
+      }
     }
   }
 
+  const candidates = [];
+  const hits = [];
   function pick(clientX, clientY, canvas, camera) {
     if (!active.length) return;
     const { left, top, width, height } = canvas.getBoundingClientRect();
     pointer.set((clientX - left) / width * 2 - 1, 1 - (clientY - top) / height * 2);
     raycaster.setFromCamera(pointer, camera);
-    const visible = active.filter(({ sprite }) => sprite.visible && sprite.material.opacity >= 0.18);
-    tree.updateMatrixWorld();
-    const hit = raycaster.intersectObjects(visible.map(({ sprite }) => sprite), false)[0];
-    return visible.find(({ sprite }) => sprite === hit?.object);
+    // Use the on-screen matrices, including the current tilt. Avoid walking the entire tree on hover.
+    for (const { sprite } of active) {
+      if (sprite.visible && sprite.material.opacity >= .18) candidates.push(sprite);
+    }
+    const hit = raycaster.intersectObjects(candidates, false, hits)[0];
+    candidates.length = hits.length = 0;
+    if (hit) return active.find(({ sprite }) => sprite === hit.object);
   }
 
   const projectedCenter = new THREE.Vector3();
@@ -330,13 +385,12 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
     if (!active.length) return;
     const { width, height } = canvas.getBoundingClientRect();
     update();
-    tree.updateMatrixWorld();
     let best;
     let bestDistance = Infinity;
     let bestVisible = false;
     for (const photo of active) {
       const { sprite } = photo;
-      projectedCenter.setFromMatrixPosition(sprite.matrixWorld).project(camera);
+      projectedCenter.copy(sprite.position).applyMatrix4(tree.matrixWorld).project(camera);
       const visible = sprite.visible && sprite.material.opacity >= .18 &&
         Math.abs(projectedCenter.x) <= 1 && Math.abs(projectedCenter.y) <= 1;
       const dx = ((projectedCenter.x + 1) / 2 - x) * width;

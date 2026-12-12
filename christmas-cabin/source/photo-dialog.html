@@ -1,0 +1,47 @@
+    <dialog id="photo-dialog" class="photo-dialog" aria-label="查看照片或视频">
+      <div class="photo-stage">
+        <div class="frame-tilt">
+          <div class="photo-frame">
+            <div class="frame-trim" aria-hidden="true">
+              <span class="photo-sprig"><i></i></span>
+              <span class="photo-sprig"><i></i></span>
+              <span class="frame-orbit"></span>
+              <span class="frame-spark"></span>
+              <span class="frame-spark"></span>
+              <svg class="frame-crest" viewBox="-110 -24 220 48" fill="none">
+                <defs>
+                  <linearGradient id="frame-gold" x2="0" y2="1">
+                    <stop stop-color="#ffefb1"/><stop offset=".45" stop-color="#e5ac51"/>
+                    <stop offset=".7" stop-color="#a5682f"/><stop offset="1" stop-color="#ffe199"/>
+                  </linearGradient>
+                  <g id="frame-laurel" stroke="url(#frame-gold)" stroke-linejoin="round">
+                    <path d="M16 0Q34 13 55 1T99 0M33 6Q54 14 72 3"/>
+                    <path fill="#397152" d="M22 3Q25 -7 42 -10Q35 0 22 3ZM38 6Q44 -3 57 -7Q51 3 38 6ZM49 4Q63 1 74 8Q58 11 49 4Z"/>
+                    <path fill="#a52733" d="M18 3Q27 3 37 12Q22 13 18 3Z"/>
+                    <circle cx="47" cy="-7" r="2.5" fill="#ca3942"/>
+                    <circle cx="80" cy="-6" r="1.6" fill="#ffe4a1"/>
+                    <path fill="#ffedb1" d="M97 -4L99 -1L103 0L99 1L97 4L95 1L91 0L95 -1Z"/>
+                  </g>
+                </defs>
+                <use href="#frame-laurel"/>
+                <use href="#frame-laurel" transform="scale(-1 1)"/>
+                <circle r="18" fill="#661b26" stroke="url(#frame-gold)" stroke-width="2"/>
+                <circle r="15" fill="#892436" stroke="#f6cc82" stroke-dasharray="1 3"/>
+                <g class="frame-north-star">
+                  <path fill="#e1a54a" d="M-11 -11L0 -5L11 -11L5 0L11 11L0 5L-11 11L-5 0Z"/>
+                  <path fill="#fff2be" d="M0 -22L4 -4L18 0L4 4L0 22L-4 4L-18 0L-4 -4Z"/>
+                  <path fill="#d3933a" d="M0 0V-22L4 -4ZM0 0H18L4 4ZM0 0V22L-4 4ZM0 0H-18L-4 -4Z"/>
+                  <circle r="2.7" fill="#fffbe1"/>
+                </g>
+              </svg>
+              <span class="frame-finial"></span>
+            </div>
+            <img id="photo-preview" alt="" draggable="false">
+            <video id="video-preview" controls playsinline preload="metadata" hidden></video>
+            <div class="christmas-card" inert></div>
+          </div>
+        </div>
+        <button id="close-photo" class="close-photo" type="button" aria-label="关闭预览" autofocus>×</button>
+        <button id="flip-photo" type="button" aria-pressed="false">双击翻面 · 拖动轻转</button>
+      </div>
+    </dialog>

@@ -1,0 +1,289 @@
+/* Keep the close and flip controls facing the viewer. Only the wood frame turns. */
+#photo-dialog { bottom: 22px; }
+.photo-stage { position: relative; perspective: max(1900px, 215vw, 215vh); }
+.frame-tilt, .photo-frame { transform-style: preserve-3d; }
+.frame-tilt {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  transition: transform .46s cubic-bezier(.25, 1.45, .45, 1);
+}
+.frame-tilt[data-dragging] { cursor: grabbing; transition: none; }
+.photo-frame {
+  --available-width: calc(100vw - 50px - var(--frame-mat) * 2);
+  --available-height: calc(100dvh - 78px - var(--frame-mat) * 2);
+  transition: transform .76s cubic-bezier(.44, .04, .26, 1);
+}
+#photo-dialog[data-flipped] .photo-frame { transform: rotateY(180deg); }
+#photo-preview, #video-preview, .christmas-card {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+#photo-preview, #video-preview {
+  transform: translateZ(.5px);
+  min-width: min(180px, var(--available-width));
+  min-height: min(125px, var(--available-height));
+  --fitted-photo-width: min(max(var(--photo-width, 0px), 320px), 920px, var(--available-width),
+    calc(var(--available-height) * var(--photo-ratio, 1)));
+}
+#video-preview {
+  width: var(--fitted-photo-width);
+  height: min(var(--available-height), calc(var(--fitted-photo-width) / var(--photo-ratio, 1)));
+}
+#flip-photo {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  color: #f3d9a7;
+  font-size: 14px;
+  text-shadow: 0 1px 4px #000;
+  letter-spacing: .1em;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#flip-photo:hover { color: #fff4dc; }
+
+/* Both highlights travel the same closed curve, half a lap apart. */
+.frame-orbit {
+  position: absolute;
+  inset: var(--mid);
+  z-index: 4;
+  border-radius: 16px;
+  border: 1px solid #e7bf653d;
+}
+.frame-orbit::before, .frame-orbit::after {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--frame-mat) * 2.1);
+  height: calc(var(--frame-mat) * .89);
+  offset-path: var(--track-path, inset(0 round 16px));
+  background:
+    radial-gradient(circle, #fffeeb 0 2px, #ffdfa9a6 3px, transparent 7px),
+    radial-gradient(ellipse 3px 51%, #ffffe2, transparent),
+    radial-gradient(ellipse 48% 2px, #fffeda, transparent),
+    radial-gradient(ellipse 50% 46%, #ffb83c9c, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cabin-shell[data-running] ~ #photo-dialog[open] .frame-orbit::before,
+  .cabin-shell[data-running] ~ #photo-dialog[open] .frame-orbit::after {
+    content: "";
+    animation: frame-lap var(--lap, 10s) linear infinite;
+  }
+  .cabin-shell[data-running] ~ #photo-dialog[open] .frame-orbit::after {
+    animation-delay: calc(var(--lap, 10s) * -.5);
+  }
+}
+@media (max-width: 650px) { .frame-orbit { --lap: 7s; } }
+@keyframes frame-lap { to { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .photo-frame, .frame-tilt { transition: none; }
+}
+
+.christmas-card {
+  position: absolute;
+  inset: var(--frame-mat);
+  overflow: hidden;
+  container-type: size;
+  transform: rotateY(180deg) translateZ(.5px);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #ffe1a3, 0 0 0 3px #0a2417, 0 0 0 4px #a87f46;
+  background: #112943;
+}
+
+/* The message, print blocks and moving foreground are separate, resolution-independent layers. */
+.christmas-card > * { position: absolute; pointer-events: none; }
+.christmas-card svg { overflow: visible; }
+.card-glimmers { inset: 0; width: 100%; height: 100%; fill: var(--accent); }
+.card-message {
+  z-index: 1;
+  width: 100%;
+  text-align: center;
+  color: var(--ink);
+  font-family: Cormorant, Georgia, serif;
+}
+.card-title {
+  font-size: min(10.5cqw, 20cqh);
+  line-height: .94;
+  white-space: nowrap;
+  font-weight: 500;
+  letter-spacing: -.04em;
+}
+.card-message svg { width: min(25cqw, 37cqh); margin: 1.8cqh auto; color: var(--accent); fill: currentColor; }
+.card-message p {
+  margin: 0;
+  font: 500 min(2.3cqw, 4.15cqh)/1.4 "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  letter-spacing: .15em;
+  text-indent: .15em;
+}
+.card-message p span { display: inline-block; }
+.christmas-card[data-theme="night"] {
+  --ink: #fff4cc;
+  --accent: #ffdf9f;
+  background:
+    radial-gradient(ellipse at 25% 70%, #8977a9a6, transparent 58%),
+    linear-gradient(#0b183d, #14366b 40%, #6a98be 70%, #d4f1fb);
+}
+.card-moon {
+  top: 14%;
+  right: 10%;
+  width: min(12cqw, 20cqh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(at 66% 35%, #fffce0, #ffe2a0);
+  box-shadow: 0 0 2cqw #ffefc580, 0 0 8cqw #ffc67666;
+}
+.card-sleigh { width: min(24cqw, 40cqh); top: 22%; right: 2%; }
+[data-theme="night"] .card-message { top: 11%; text-shadow: 0 3px 12px #122042; }
+.card-mountains { width: 100%; height: 44%; bottom: 0; }
+.card-village, .card-woods { left: 50%; bottom: 0; transform: translateX(-50%); max-width: none; }
+.card-village { width: min(100%, 178cqh); }
+.card-smoke { opacity: .32; }
+.card-snow {
+  inset: -160px 0 0;
+  background:
+    radial-gradient(circle at 11% 25%, #fffef2 1.2px, transparent 2px),
+    radial-gradient(circle at 63% 17%, #fff9 1px, transparent 1.6px),
+    radial-gradient(circle at 31% 67%, #fff9 1.7px, transparent 2.4px),
+    radial-gradient(circle at 88% 84%, #fffdfa 1px, transparent 2px),
+    radial-gradient(circle at 70% 46%, #fff9 1px, transparent 1.8px);
+  background-size: 174px 160px;
+}
+
+.christmas-card[data-theme="bells"] {
+  --ink: #fff2c8;
+  --accent: #f5c36c;
+  background:
+    repeating-linear-gradient(50deg, #ffdda209 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 65% 40%, #ad2930, #811327 56%, #4c0d22);
+}
+[data-theme="bells"]::after, [data-theme="train"]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 2.4cqmin;
+  border: max(1px, .22cqmin) solid var(--accent);
+  border-radius: 2cqmin;
+  box-shadow: 0 0 0 .55cqmin #0001, 0 0 0 .72cqmin var(--accent);
+  opacity: .72;
+}
+[data-theme="bells"] .card-message { width: 46%; top: 52%; left: 2%; transform: translateY(-50%); }
+[data-theme="bells"] .card-title { line-height: 1; font-size: min(11cqw, 21cqh); }
+[data-theme="bells"] em { display: block; padding-left: 9%; }
+[data-theme="bells"] .card-message svg { margin: 4cqh auto 2.6cqh; }
+.card-bells { top: 5%; right: 3%; width: 52%; height: 90%; }
+.card-bough { top: 0; left: 0; width: min(30cqw, 48cqh); }
+.card-bough-end { inset: auto 0 0 auto; transform: rotate(180deg); }
+
+.christmas-card[data-theme="train"] {
+  --ink: #164935;
+  --accent: #bd812e;
+  background: radial-gradient(ellipse at 50% 45%, #fffcdf 20%, #f8e6b7 70%, #dfb873);
+}
+[data-theme="train"] .card-message { top: 15%; }
+[data-theme="train"] .card-title { font-size: min(9cqw, 17cqh); }
+[data-theme="train"] em { color: #a62432; }
+[data-theme="train"] .card-glimmers { opacity: .45; }
+.card-baubles { top: 0; width: 100%; fill: #bb7a2d; color: #ffe59c; }
+.card-woods { width: min(100%, 188cqh); }
+.card-center-tree { display: none; }
+.card-track {
+  width: calc(100% + 4.5cqh);
+  bottom: 5%;
+  height: 2cqh;
+  border-block: .45cqh solid #704332;
+  background: repeating-linear-gradient(90deg, transparent 0 3cqh, #99553b 3cqh 4.5cqh);
+}
+.card-express { bottom: 6%; width: min(60cqw, 98cqh); left: 20%; }
+.card-steam { opacity: .45; }
+
+/* Stack the scene and type for square and portrait photos. */
+@container (max-aspect-ratio: 5/4) {
+  .card-title, [data-theme="bells"] .card-title { font-size: 14cqw; }
+  .card-message p { font-size: 4cqw; letter-spacing: .09em; }
+  .card-message svg { width: 32cqw; }
+  [data-theme="night"] .card-message { top: 12%; }
+  .card-moon { top: 40%; right: 15%; width: 15cqw; }
+  .card-sleigh { top: 43%; right: 6%; width: 36cqw; }
+  .card-village { width: min(156%, 123cqh); }
+  .card-mountains { height: 31%; }
+  [data-theme="bells"] .card-message { width: 100%; top: 21%; left: 0; }
+  [data-theme="bells"] em { display: inline; padding: 0; }
+  [data-theme="bells"] .card-message svg { margin: 1.6cqh auto; }
+  .card-bells { top: 36%; right: 7%; width: 86%; height: 60%; }
+  [data-theme="train"] .card-message { top: 21%; }
+  [data-theme="train"] .card-title { font-size: 11.4cqw; }
+  .card-woods { width: min(164%, 174cqh); }
+  .card-center-tree { display: inline; }
+  .card-express { width: 78%; left: 11%; }
+  .card-baubles { top: -1%; }
+}
+@container (max-aspect-ratio: 4/5) {
+  .card-message p { font-size: 4.75cqw; }
+  [data-theme="night"] .card-message { top: 16%; }
+  .card-village { width: min(220%, 126cqh); }
+  .card-mountains { height: 38%; }
+  .card-sleigh { top: 42%; width: 48cqw; }
+  [data-theme="bells"] .card-message { top: 24%; }
+  .card-bells { top: 35%; right: 4%; width: 92%; }
+  [data-theme="train"] .card-message { top: 18%; }
+  [data-theme="train"] .card-title { font-size: 18cqw; line-height: .84; }
+  [data-theme="train"] em { display: block; }
+  .card-woods { width: min(235%, 173cqh); }
+  .card-express { width: 90%; left: 5%; }
+}
+@container (max-width: 440px) {
+  .card-message p { font-size: max(10px, 2.8cqw); letter-spacing: .04em; text-indent: .04em; }
+  [data-theme="bells"] .card-message svg { margin-block: 1.8cqh; }
+}
+@container (max-width: 440px) and (max-aspect-ratio: 5/4) {
+  .card-message p { font-size: max(10px, 4.5cqw); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cabin-shell[data-running] ~ #photo-dialog[open][data-flipped] .christmas-card {
+    --sparkle: card-fade 3.8s ease-in-out infinite;
+    --drift: card-fall 6.4s linear infinite;
+    --bob: card-float 5s ease-in-out infinite;
+    --smoke: card-smoke 3s ease-in-out infinite;
+    --ring: card-ring 2.8s ease-in-out infinite;
+    --roll: card-roll 1.9s linear infinite;
+    --steam: card-steam 1.95s ease-out infinite;
+    --ride: card-ride 10s ease-in-out infinite;
+    --track: card-track .44s linear infinite;
+  }
+}
+.card-twinkle, .card-lamplight { animation: var(--sparkle, none); }
+.card-snow { animation: var(--drift, none); }
+.card-sleigh { animation: var(--bob, none); }
+.card-smoke { animation: var(--smoke, none); }
+.card-bell-left, .card-bell-right { animation: var(--ring, none); }
+.card-bell-right { animation-delay: -1.4s; }
+.card-express { animation: var(--ride, none); }
+.card-track { animation: var(--track, none); }
+.card-spokes { animation: var(--roll, none); }
+.card-steam { animation: var(--steam, none); }
+@keyframes card-fade { 0%, 100% { opacity: .38; } 50% { opacity: 1; } }
+@keyframes card-fall { to { transform: translateY(160px); } }
+@keyframes card-float {
+  0%, 100% { transform: translate(-4%, 0) rotate(-3deg); }
+  50% { transform: translate(4%, -14%) rotate(1deg); }
+}
+@keyframes card-smoke {
+  0% { transform: translate(0, 8px); opacity: 0; }
+  40% { opacity: .5; }
+  100% { transform: translate(-8px, -24px); opacity: 0; }
+}
+@keyframes card-ring { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+@keyframes card-roll { to { transform: rotate(360deg); } }
+@keyframes card-steam {
+  0% { opacity: 0; transform: translateY(12px) scale(.4); }
+  24% { opacity: .9; }
+  100% { opacity: 0; transform: translate(-116px, -78px) scale(2.4); }
+}
+@keyframes card-ride { 0%, 100% { transform: translateX(-4%); } 50% { transform: translateX(4%); } }
+@keyframes card-track { to { transform: translateX(-4.5cqh); } }
