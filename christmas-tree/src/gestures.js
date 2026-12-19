@@ -342,4 +342,7 @@ export function setupGestures(onScatter, onRotate, preferCpu = false, onPinch, o
   });
   addEventListener('pagehide', () => stop('', false));
   button.closest('.gesture-panel').hidden = false;
+  return () => {
+    if (session) stop();
+  };
 }

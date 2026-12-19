@@ -1,3 +1,4 @@
+import { makeGlobeSky } from './globe-sky.js';
 import * as THREE from 'three';
 import skyReference from './cabin-night-sky.webp';
 import { addYardDetails, makeMiniSnow, makeTerrain, miniatureHeight, terrainHeight } from './exterior-terrain.js';
@@ -404,5 +405,6 @@ export function makeCrystalGlobe(scene) {
   }
 
   scene.add(group);
-  return { group, glass, aurora, winder, cycleAurora, updateAurora };
+  const sky = makeGlobeSky(group, radius);
+  return { group, glass, aurora, winder, cycleAurora, updateAurora, sky };
 }

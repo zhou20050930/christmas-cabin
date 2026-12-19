@@ -12,6 +12,8 @@
   background: radial-gradient(ellipse at 50% 47%, #44271b, #21130e 80%);
 }
 
+/* Layout remains measurable while the renderer warms up behind the opening. */
+.cabin-shell[inert]:not([data-lit]) { visibility: hidden; }
 .cabin-shell .card { isolation: isolate; }
 
 .cabin-shell #motion { scale: .75; transform-origin: center bottom; }

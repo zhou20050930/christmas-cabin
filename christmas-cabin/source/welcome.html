@@ -1,0 +1,225 @@
+<div id="welcome"><noscript>请启用 JavaScript 后再打开圣诞小屋。</noscript></div>
+<template id="winter-window">
+  <style>
+    :host {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      isolation: isolate;
+      overflow: hidden;
+      color: #ffe8b1;
+      font: 16px/1.4 system-ui, sans-serif;
+      --unit: min(1vh, 1.5vw);
+      --inset: clamp(9px, 2.6vmin, 30px);
+      background: #071b30;
+    }
+    * { box-sizing: border-box; }
+    canvas, .snow, .light, .gilding { position: absolute; pointer-events: none; }
+    canvas { inset: 0; width: 100%; height: 100%; }
+    .snow {
+      inset: -200px -80px 0;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='310' height='200'%3E%3Cg fill='%23fffaf0'%3E%3Ccircle cx='12' cy='39' r='1'/%3E%3Ccircle cx='155' cy='83' r='1.4' opacity='.8'/%3E%3Ccircle cx='92' cy='128' r='1.8' opacity='.65'/%3E%3Ccircle cx='211' cy='13' r='1'/%3E%3Ccircle cx='278' cy='154' r='1.6' opacity='.5'/%3E%3Ccircle cx='191' cy='185' r='.9'/%3E%3C/g%3E%3C/svg%3E");
+      animation: snow 5s linear infinite;
+    }
+    .gilding {
+      inset: var(--inset);
+      border: 1px solid #efc87b8a;
+      border-radius: 3px;
+      outline: 1px solid #e8c07b47;
+      outline-offset: 4px;
+    }
+    .gilding::before, .gilding::after {
+      content: "";
+      position: absolute;
+      width: 50%;
+      left: 25%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #fff2b5, transparent);
+      box-shadow: 0 0 12px #ffb34599;
+    }
+    .gilding::before { top: -1px; }
+    .gilding::after { bottom: -1px; }
+    .comet {
+      position: absolute;
+      left: 8%;
+      top: 42%;
+      width: 32%;
+      height: 1px;
+      transform-origin: right;
+      background: linear-gradient(90deg, transparent, #ffda8888 84%, #fff5c8);
+      transform: rotate(-20deg);
+      opacity: 0;
+      animation: streak 1.4s .04s ease-out;
+    }
+    .comet::after {
+      content: "";
+      position: absolute;
+      right: -3px;
+      top: -2px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #fff6be;
+      box-shadow: 0 0 6px 3px #ffcb65, 0 0 20px 8px #ffc471b8;
+    }
+    @keyframes streak {
+      0% { transform: translate(-140%, 8vh) rotate(-28deg); opacity: 0; }
+      40% { opacity: 1; }
+      100% { transform: translate(31.25%, -14vh) rotate(-24deg) scaleX(.1); opacity: 0; }
+    }
+    .greeting {
+      position: absolute;
+      inset: 40% 0 auto;
+      transform: translateY(-50%);
+      text-align: center;
+      user-select: none;
+    }
+    .crystal {
+      height: calc(27 * var(--unit));
+      aspect-ratio: 1;
+      margin: 0 auto;
+      position: relative;
+      animation: appear .82s cubic-bezier(.18,.74,.25,1) both;
+    }
+    .crystal::before, .light {
+      content: "";
+      position: absolute;
+      inset: -12%;
+      background: radial-gradient(closest-side, #fffde6 1%, #ffe999b0 4%, #f7c46f42 23%, #ffc46600 95%);
+      animation: breathe 3.4s ease-in-out infinite alternate;
+    }
+    .crystal svg { width: 100%; height: 100%; overflow: visible; position: relative; }
+    .spokes { stroke-dasharray: 180; animation: trace .95s ease-out both; }
+    .orbit { transform-origin: 100px 100px; animation: orbit 38s linear infinite; }
+    h1 {
+      font: 600 calc(11.6 * var(--unit))/1.35 "Songti SC", STSong, "Noto Serif CJK SC", SimSun, serif;
+      letter-spacing: .18em;
+      text-indent: .18em;
+      color: #ffe7a1;
+      margin: .6vh 0 0;
+      background: linear-gradient(174deg, #d39142 1%, #ffde94 23%, #ffffe9 43%, #f9ca74 63%, #ffecca 77%, #bd7c26);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+
+      animation: lettering .85s .12s cubic-bezier(.16,.69,.29,1) both;
+    }
+    .wish {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .65em;
+      font: italic 500 calc(5.7 * var(--unit))/1.2 Cormorant, Georgia, serif;
+      text-shadow: 0 1px 6px #041528;
+      color: #ffe6af;
+      animation: lettering .74s .3s ease-out both;
+    }
+    .wish::before, .wish::after {
+      content: "";
+      width: 2em;
+      height: .23em;
+      background: linear-gradient(90deg, transparent, #ffda82);
+      clip-path: polygon(0 46%,86% 46%,93% 0,100% 50%,93% 100%,86% 54%,0 54%);
+    }
+    .wish::after { transform: rotate(180deg); }
+    .light {
+      inset: auto 31% 5% 31%;
+      height: 23%;
+      background: radial-gradient(ellipse 50% 50% at 50% 50%, #fff4a8ec, #ffab3547 36%, transparent);
+      animation: appear 1.3s ease both;
+    }
+    .actions {
+      position: absolute;
+      right: max(calc(var(--inset) + 13px), env(safe-area-inset-right));
+      bottom: max(calc(var(--inset) + 12px), env(safe-area-inset-bottom));
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    button, .status:not(:empty) {
+      padding: 9px 17px;
+      font: 500 14px/1.5 system-ui, sans-serif;
+      color: #fff3d0;
+      border-radius: 24px;
+      background: #081928d9;
+      border: 1px solid #ffdf9380;
+      min-height: 42px;
+    }
+    button { cursor: pointer; touch-action: manipulation; }
+    button:hover, button:focus-visible { border-color: #ffe4a9; background: #1d3444; }
+    .skip::after { content: " ›"; margin-left: 5px; font-weight: 600; }
+    .lite .light, .lite .snow { display: none; }
+    .lite .spokes, .lite .orbit, .lite .crystal::before { animation: none; }
+    .still *, .still *::before { animation: none; }
+    .still .snow { display: none; }
+    @keyframes snow { to { transform: translateY(200px); } }
+    @keyframes trace { from { stroke-dashoffset: 180; } to { stroke-dashoffset: 0; } }
+    @keyframes orbit { to { transform: rotate(360deg); } }
+    @keyframes appear { from { opacity: .3; transform: scale(.48) rotate(-28deg); } }
+    @keyframes lettering { from { opacity: .08; transform: translateY(14px) scale(.94); } }
+    @keyframes breathe { from { opacity: .46; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before { animation: none !important; }
+      .snow { display: none; }
+    }
+    @media (max-aspect-ratio: 3/4) {
+      .greeting { top: 41%; }
+      .crystal { height: 44vw; }
+    }
+    @media (max-height: 360px) {
+      .actions { bottom: 12px; right: 13px; }
+      button, .status:not(:empty) { font-size: 12px; min-height: 34px; padding: 6px 12px; }
+    }
+  </style>
+  <div class="window">
+    <canvas aria-hidden="true"></canvas>
+    <div class="light"></div>
+    <div class="snow"></div>
+    <div class="comet"></div>
+    <div class="greeting">
+      <div class="crystal">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <defs>
+            <linearGradient id="foil" x1="0" y1="0" x2=".32" y2="1">
+              <stop stop-color="#ffeca9"/><stop offset=".35" stop-color="#fffef4"/>
+              <stop offset=".72" stop-color="#efb45b"/><stop offset="1" stop-color="#fff6b7"/>
+            </linearGradient>
+            <g id="branch" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M0 0V-86M0-11L17-32L0-47L-17-32ZM0-48L18-60M0-48L-18-60M0-61L12-71M0-61L-12-71"/>
+              <path d="M0-19L9-32L0-40L-9-32ZM-22-42L-15-49M22-42L15-49M0-70L4-79L0-92L-4-79Z" stroke-width="1"/>
+              <path d="M0-17L0-36L5-32Z M-3-77L0-92L2-77L0-69Z" fill="#fff9cb" stroke="none"/>
+              <g transform="rotate(30)">
+                <path d="M0-27V-65M0-42L11-52M0-42L-11-52M0-56L5-62M0-56L-5-62" stroke-width="1.3"/>
+                <path d="M0-60L2-68L7-70L2-72L0-81L-2-72L-7-70L-2-68Z" fill="#fff8c6" stroke="none"/>
+              </g>
+            </g>
+            <path id="spark" d="M0-18L2-2L13 0L2 2L0 18L-2 2L-13 0L-2-2Z" fill="#fffedb"/>
+          </defs>
+          <g transform="translate(100 100)" fill="none">
+            <circle r="87" stroke="#ffdc9a80" stroke-width=".6"/>
+            <circle r="68" stroke="#fff3ba40" stroke-width=".6"/>
+            <g class="spokes" stroke="url(#foil)" stroke-width="2.05">
+              <use href="#branch"/><use href="#branch" transform="rotate(60)"/>
+              <use href="#branch" transform="rotate(120)"/><use href="#branch" transform="rotate(180)"/>
+              <use href="#branch" transform="rotate(240)"/><use href="#branch" transform="rotate(300)"/>
+            </g>
+            <use href="#spark" transform="scale(1.6)"/>
+          </g>
+          <g class="orbit">
+            <circle cx="100" cy="100" r="95" stroke="#ffde99" stroke-width="1.6" fill="none" stroke-dasharray=".1 6.12" stroke-linecap="round"/>
+            <use href="#spark" x="12" y="65"/><use href="#spark" x="188" y="135"/>
+          </g>
+        </svg>
+      </div>
+      <h1>圣诞快乐</h1>
+      <div class="wish" lang="en">Merry Christmas</div>
+    </div>
+
+    <div class="gilding"></div>
+    <div class="actions">
+      <span class="status" role="status"></span>
+      <button class="skip" type="button">跳过</button>
+      <button class="retry" type="button" hidden>重新加载</button>
+    </div>
+  </div>
+</template>

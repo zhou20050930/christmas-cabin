@@ -20,7 +20,31 @@ const cabinRanges = ['background-brightness'];
 const nextPaintTime = (deadline, now, interval) =>
   (deadline && now < deadline + interval ? deadline : now) + interval;
 
-function start() {
+const welcome = document.getElementById('welcome');
+
+// Yield between construction batches. Keep the initial template snapshot synchronous
+// so the offline exporter appends the large gesture payload exactly once.
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+const yieldTask = () => window.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0));
+
+async function waitForDraw(gl) {
+  // Poll the fence without blocking the main thread with finish() or readPixels().
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  if (!fence) throw new Error('Could not track the first WebGL frame');
+  gl.flush();
+  try {
+    let state;
+    do {
+      await nextFrame();
+      state = gl.clientWaitSync(fence, 0, 0);
+    } while (state === gl.TIMEOUT_EXPIRED && !gl.isContextLost());
+    if (state === gl.WAIT_FAILED || gl.isContextLost()) throw new Error('First WebGL frame failed');
+  } finally {
+    gl.deleteSync(fence);
+  }
+}
+
+async function start() {
   // 分享模板要在创建 SVG、写入控件状态之前采集，接收者会重新创建同一布景。
   const { template, shared } = readShareData(cabinRanges);
   const cabin = document.querySelector('.cabin-shell');
@@ -30,7 +54,6 @@ function start() {
   const reset = document.querySelector('#view-reset');
   const motion = document.querySelector('#motion');
   const motionLabel = document.querySelector('#motion-label');
-  const gesture = document.querySelector('#gesture');
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   const compact = matchMedia('(pointer: coarse), (max-width: 900px)');
   const config = JSON.parse(document.querySelector('#cabin-animation-config').textContent);
@@ -40,13 +63,17 @@ function start() {
   const backEffects = document.querySelector('#room-back-effects');
   const frontEffects = document.querySelector('#room-front-effects');
   const shadow = document.querySelector('#tree-contact-shadow');
+  await welcome.painted;
+  const decoded = Promise.all([picture, document.getElementById('stocking-source')].map(image => image.decode()));
   mountRoom(config);
+  await Promise.all([decoded, yieldTask()]);
   const drawRoom = mountRoomMotion(cabin, config);
   const defaultBrightness = Number(document.querySelector('#background-brightness').defaultValue);
   bindRange('background-brightness', (value) => {
     cabin.style.setProperty('--cabin-backdrop-light', value / 100);
     cabin.style.setProperty('--cabin-decor-light', value / defaultBrightness);
   });
+  let ready = false;
   let wakeHotspots = schedule;
   const hotspots = mountHotspots(cabin, config.hotspots, preference, () => wakeHotspots(), sweepTree);
 
@@ -125,6 +152,7 @@ function start() {
 
   fitRoom();
   layoutRoom();
+  await yieldTask();
   const gl = canvas.getContext('webgl2', { alpha: true, antialias: !compact.matches });
   if (!gl) {
     status.textContent = '当前浏览器需要启用 WebGL 2 才能显示圣诞树和屋外场景。';
@@ -151,6 +179,9 @@ function start() {
     motion.addEventListener('click', () => toggleRoomMotion(!paused));
     motion.hidden = false;
     drawAtmosphere(performance.now());
+    cabin.toggleAttribute('data-lit', true);
+    await nextFrame();
+    await welcome.enter();
     toggleRoomMotion(preference.matches || !config.autoplay);
     return;
   }
@@ -158,12 +189,15 @@ function start() {
   const software = rendererInfo && /swiftshader|llvmpipe|software|basic render driver/i.test(
     gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL),
   );
+  await yieldTask();
   const renderer = new THREE.WebGLRenderer({ canvas, context: gl, alpha: true, antialias: !compact.matches });
   renderer.setClearColor(0x000000, 0);
+  renderer.debug.onShaderError = () => { throw new Error('The indoor shaders could not be linked'); };
   const exterior = mountExterior({ root: cabin, canvas, renderer, preference, roomView: view, viewport,
     effects: hotspots.effects, playSound: hotspots.playSound, discover: hotspots.discover, schedule,
     isUndiscovered: hotspots.isUndiscovered,
     renderRoom(now) { drawAtmosphere(now); render(now); },
+    onLeaveRoom() { stopGestures(); },
     onSwitch() {
       hotspots.clearHints();
       projectionDirty = true;
@@ -187,9 +221,11 @@ function start() {
     uParticlePulse: { value: config.treeLights.particlePulse },
     uScatter: { value: 0 }, uScatterWidth: { value: 1 }, uSweep: { value: -1 },
   };
+  await yieldTask();
   const { tree, photos, setDensity, sparkles } = makeTree(uniforms, software, config.treeSparkles);
   tree.name = treePlacement.name;
   tree.userData = treePlacement;
+  await yieldTask();
   const decorations = addCabinDecorations(tree, onTree, config.treeLights,
     software ? config.quality.software.needlesPerBranch : 18, config.hotspots, config.lighting.bulbBounce);
   const photoFlight = mountPhotoFlight({ photos, canvas, camera, scene, preference, config: config.photoFlight, requestFrame: schedule });
@@ -209,6 +245,8 @@ function start() {
   moonlight.position.set(6, 3.2, -2.8);
   scene.add(tree, star, new THREE.AmbientLight(config.lighting.ambientColor, config.lighting.ambientIntensity),
     key, firelight, moonlight);
+  await yieldTask();
+  const compiled = renderer.compileAsync(scene, camera);
   const greenery = tree.getObjectByName(treeParts.greenery.name);
   const pointer = new THREE.Vector2();
   const raycaster = new THREE.Raycaster();
@@ -309,7 +347,7 @@ function start() {
   }
 
   function schedule() {
-    if (!frameId && !document.hidden) frameId = requestAnimationFrame(animate);
+    if (ready && !frameId && !document.hidden) frameId = requestAnimationFrame(animate);
   }
 
   function sweepTree() {
@@ -401,7 +439,7 @@ function start() {
     modeButton.textContent = active ? '返回静态布景' : '开启互动';
     reset.hidden = !active;
     if (!active) {
-      if (gesture.matches('[aria-pressed="true"], [aria-busy="true"]')) gesture.click();
+      stopGestures();
       document.querySelector('#music-audio').pause();
       const panelToggle = document.querySelector('#panel-toggle');
       if (panelToggle.getAttribute('aria-expanded') === 'true') panelToggle.click();
@@ -471,7 +509,21 @@ function start() {
     if (raycaster.intersectObject(greenery, false).length || raycaster.intersectObject(star.children[0], false).length) sweepTree();
   });
 
-  setupGestures(setScattered, rotateTree, Boolean(software),
+  canvas.addEventListener("dblclick", (event) => {
+    if (exterior.stage || !interactive || photoFlight.previewing || event.button !== 0) return;
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    pointer.set((event.clientX - left) / width * 2 - 1, 1 - (event.clientY - top) / height * 2);
+    raycaster.setFromCamera(pointer, camera);
+    const hitsTree = raycaster.intersectObject(greenery, false).length ||
+      (star.visible && raycaster.intersectObject(star.children[0], false).length);
+    const hitsSpread = scatterTarget && uniforms.uScatter.value > .26 &&
+      sparkles.pickSpread(pointer.x, pointer.y, width, height, camera);
+    if (!hitsTree && !hitsSpread) return;
+    event.preventDefault();
+    setScattered(!scatterTarget);
+  });
+  const stopGestures = setupGestures(setScattered, rotateTree, Boolean(software),
     (point) => exterior.stage ? undefined : photoFlight.pickNearest(point), photoFlight.releasePinch);
   setupMediaUploads(photos, schedule, shared.photos, photoFlight.open);
   const music = setupMusic(shared.music);
@@ -485,14 +537,35 @@ function start() {
   motion.addEventListener('click', () => setPaused(!paused));
   reset.addEventListener('click', resetView);
   preference.addEventListener('change', (event) => setPaused(event.matches || (!interactive && !config.autoplay)));
-  compact.addEventListener('change', resize);
-  document.addEventListener('visibilitychange', () => setPaused(paused));
-  new ResizeObserver(resize).observe(canvas);
-  canvas.addEventListener('webglcontextrestored', schedule);
+  await compiled;
   modeButton.hidden = false;
   motion.hidden = false;
-  resize();
   setMode(true);
+  resize();
+  cabin.toggleAttribute('data-lit', true);
+  await waitForDraw(gl);
+  renderer.debug.onShaderError = null;
+  await welcome.enter();
+  ready = true;
+  compact.addEventListener('change', resize);
+  document.addEventListener('visibilitychange', () => setPaused(paused));
+  // ResizeObserver always sends an initial notification, even for an unchanged canvas.
+  new ResizeObserver(() => {
+    if (canvas.clientWidth !== viewport.width || canvas.clientHeight !== viewport.height) resize();
+  }).observe(canvas);
+  canvas.addEventListener('webglcontextrestored', schedule);
+  // Give the first indoor frame a chance to accept input. Starting the clock
+  // here would submit the same scene again with an elapsed time of zero.
+  if (!paused) {
+    requestAnimationFrame(now => {
+      if (paused || frameId) return;
+      previousFrame = now;
+      schedule();
+    });
+  } else if (photos.count) {
+    // Shared media may have decoded while the opening was still visible.
+    schedule();
+  }
 }
 
-start();
+start().catch(welcome.fail);

@@ -7,10 +7,12 @@ import { fileURLToPath } from 'node:url';
 const tree = new URL('../../christmas-tree/', import.meta.url);
 const requireTree = createRequire(new URL('package.json', tree));
 const { build } = requireTree('esbuild');
-const [template, oldOutput, photoDialog, css, cardCss, hotspotCss, backdrop, stockingSource, wechat, alipay, license, config, script] = await Promise.all([
+const [template, oldOutput, photoDialog, welcome, opening, css, cardCss, hotspotCss, backdrop, stockingSource, wechat, alipay, license, config, script] = await Promise.all([
   readFile(new URL('src/index.html', tree), 'utf8'),
   readFile(new URL('dist/index.html', tree), 'utf8'),
   readFile(new URL('./photo-dialog.html', import.meta.url), 'utf8'),
+  readFile(new URL('./welcome.html', import.meta.url), 'utf8'),
+  readFile(new URL('./welcome.js', import.meta.url), 'utf8'),
   readFile(new URL('./cabin.css', import.meta.url), 'utf8'),
   readFile(new URL('./photo-card.css', import.meta.url), 'utf8'),
   readFile(new URL('./hotspots.css', import.meta.url), 'utf8'),
@@ -156,6 +158,9 @@ result = replace(result, basePhotoDialog, `
     </dialog>
 ${photoDialog.trimEnd()}`);
 result = replace(result, '<!-- styles -->', oldStyles + '\n    <style>\n' + [css, cardCss, hotspotCss].join('\n') + '\n    </style>');
+// The welcome is parsed before the embedded room images, WebGL bundle and gesture model.
+result = replace(result, '<body>', '<body>\n' + welcome + '<script>\n' + opening + '</script>');
+result = replace(result, '<main class="experience cabin-shell', '<main inert class="experience cabin-shell');
 result = replace(result, '<!-- gesture license -->', '<!-- ' + license.replaceAll('--', '- -') + ' -->');
 const configBlock = '<script type="application/json" id="cabin-animation-config">\n' +
   JSON.stringify(animationConfig, null, 2).replaceAll('<', '\\u003c') + '\n</script>';

@@ -225,7 +225,7 @@ function createOutsideWorld(requestFrame, onConeReady) {
 const names = ['室内', '屋外', '水晶球'];
 
 export function mountExterior({ root, canvas, renderer, preference, roomView, viewport, effects, playSound, discover,
-  isUndiscovered, schedule, renderRoom, onSwitch }) {
+  isUndiscovered, schedule, renderRoom, onLeaveRoom, onSwitch }) {
   const navigation = document.querySelector('#cabin-scene-nav');
   const nearer = document.querySelector('#cabin-scene-nearer');
   const farther = document.querySelector('#cabin-scene-farther');
@@ -291,6 +291,8 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
   function move(next, fromButton) {
     if (next < 0 || next >= names.length || next === stage || transitioning) return;
     const prior = stage;
+    // Release the camera before capturing the transition or building the outdoor scene.
+    if (prior === 0) onLeaveRoom();
     if (pointerDown) {
       sceneChangedDuringPress = true;
       root.removeAttribute('data-cabin-dragging');
@@ -687,6 +689,7 @@ export function mountExterior({ root, canvas, renderer, preference, roomView, vi
         pulse = preference.matches ? .63 * smoothstep(windingAge, 0, .35) * fade
           : (.40 + .60 * Math.exp(-5 * (windingAge % windingBeat))) * fade;
       }
+      globe.sky(camera, distance);
       globe.updateAurora(animationTime, view.yaw * .75, pulse);
     }
     const hover = pickHover(mini);
