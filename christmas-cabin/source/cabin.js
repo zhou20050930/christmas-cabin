@@ -197,7 +197,10 @@ async function start() {
     effects: hotspots.effects, playSound: hotspots.playSound, discover: hotspots.discover, schedule,
     isUndiscovered: hotspots.isUndiscovered,
     renderRoom(now) { drawAtmosphere(now); render(now); },
-    onLeaveRoom() { stopGestures(); },
+    onLeaveRoom() {
+      photos.pauseVideos();
+      stopGestures();
+    },
     onSwitch() {
       hotspots.clearHints();
       projectionDirty = true;
@@ -275,7 +278,7 @@ async function start() {
     projectionDirty = false;
   }
 
-  function render(now) {
+  function render(now, playVideos = false) {
     nextTreePaint = nextPaintTime(nextTreePaint, now, treeInterval);
     if (projectionDirty) applyProjection();
     firelight.intensity = roomEnergy * config.lighting.fireResponse;
@@ -293,6 +296,7 @@ async function start() {
     star.visible = scatter < .99;
     star.scale.setScalar(1 - scatter);
     photoFlight.update(now);
+    if (playVideos && !photoFlight.previewing) photos.updateVideos(now, camera);
     renderer.render(scene, camera);
     // 复用本帧渲染时已更新的树和挂件世界矩阵。
     hotspots.layoutTree(scatter);
@@ -346,8 +350,9 @@ async function start() {
     projectionDirty = true;
   }
 
+  let pageHidden = false;
   function schedule() {
-    if (ready && !frameId && !document.hidden) frameId = requestAnimationFrame(animate);
+    if (ready && !frameId && !pageHidden && !document.hidden) frameId = requestAnimationFrame(animate);
   }
 
   function sweepTree() {
@@ -358,6 +363,7 @@ async function start() {
 
   function animate(now) {
     frameId = 0;
+    if (pageHidden || document.hidden) return;
     if (photoFlight.previewing) {
       // 隐藏已取下的挂件后停止连续重绘，关掉预览时由 restorePhoto 恢复调度。
       render(now);
@@ -389,7 +395,7 @@ async function start() {
     const animatingTree = now - sweepStarted < config.treeSparkles.sweepMs || photoFlight.orbiting;
     // 低性能下限制三维树的重绘，局部二维动画仍可跟随浏览器的刷新节奏。
     drawAtmosphere(now);
-    if ((!settling && !animatingHotspots && !animatingTree && paused) || now >= nextTreePaint - 1) render(now);
+    if ((!settling && !animatingHotspots && !animatingTree && paused) || now >= nextTreePaint - 1) render(now, !paused);
     if (settling || animatingHotspots || animatingTree || !paused) schedule();
     else previousFrame = 0;
   }
@@ -403,6 +409,7 @@ async function start() {
   }
 
   function setPaused(value) {
+    if (value || document.hidden) photos.pauseVideos();
     updateMotion(value);
     schedule();
   }
@@ -549,6 +556,15 @@ async function start() {
   ready = true;
   compact.addEventListener('change', resize);
   document.addEventListener('visibilitychange', () => setPaused(paused));
+  addEventListener('pagehide', () => {
+    pageHidden = true;
+    cancelAnimationFrame(frameId);
+    previousFrame = frameId = 0;
+  });
+  addEventListener('pageshow', () => {
+    pageHidden = false;
+    schedule();
+  });
   // ResizeObserver always sends an initial notification, even for an unchanged canvas.
   new ResizeObserver(() => {
     if (canvas.clientWidth !== viewport.width || canvas.clientHeight !== viewport.height) resize();

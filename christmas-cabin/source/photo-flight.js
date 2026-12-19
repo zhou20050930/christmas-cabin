@@ -63,6 +63,7 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
       cancelOrbit();
       return;
     }
+    photos.pauseVideos();
     selected = photo;
     photoCard.prepare(photo.card);
     const isVideo = photo.kind === 'video';
@@ -75,6 +76,8 @@ export function mountPhotoFlight({ photos, canvas, camera, scene, preference, co
     media.style.setProperty('--photo-ratio', photo.width / photo.height);
     media.src = photo.src;
     dialog.showModal();
+    // The preview player is independent of the muted tree ornament.
+    if (isVideo) video.play().catch(() => {});
     if (fromOrbit && !preference.matches) {
       const start = pose(card.position, card.scale);
       animation = frame.animate([

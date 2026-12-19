@@ -7,6 +7,8 @@ const slots = [
 ];
 
 const frameBorder = 28;
+const frameSize = 512;
+const videoScale = .5; // A 256px thumbnail uploads one quarter as many pixels as a photo.
 const cardStyles = ['night', 'bells', 'train'];
 
 function chooseCard(items) {
@@ -17,16 +19,24 @@ function chooseCard(items) {
   return options[Math.floor(Math.random() * options.length)];
 }
 
+function imageRect(width, height, imageWidth, imageHeight) {
+  const scale = Math.min((width - 2 * frameBorder) / imageWidth, (height - 2 * frameBorder) / imageHeight);
+  const w = imageWidth * scale, h = imageHeight * scale;
+  return [(width - w) / 2, (height - h) / 2, w, h];
+}
+
 function framePhoto(image) {
   const video = image instanceof HTMLVideoElement;
   const imageWidth = video ? image.videoWidth : image.naturalWidth || image.width;
   const imageHeight = video ? image.videoHeight : image.naturalHeight || image.height;
   const ratio = THREE.MathUtils.clamp(imageWidth / imageHeight, 0.48, 2.10);
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(512 * Math.min(ratio, 1));
-  canvas.height = Math.round(512 / Math.max(ratio, 1));
-  const { width, height } = canvas;
+  const scale = video ? videoScale : 1;
+  canvas.width = Math.round(frameSize * scale * Math.min(ratio, 1));
+  canvas.height = Math.round(frameSize * scale / Math.max(ratio, 1));
+  const width = canvas.width / scale, height = canvas.height / scale;
   const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
   const border = frameBorder;
   const backing = ctx.createLinearGradient(0, 0, width, height);
   backing.addColorStop(0, '#fff2bb');
@@ -51,24 +61,28 @@ function framePhoto(image) {
   ctx.fillStyle = '#101b14';
   ctx.fillRect(border, border, width - 2 * border, height - 2 * border);
 
-  const scale = Math.min((width - 2 * border) / imageWidth, (height - 2 * border) / imageHeight);
-  const photoWidth = imageWidth * scale;
-  const photoHeight = imageHeight * scale;
+  const rect = imageRect(width, height, imageWidth, imageHeight);
   ctx.imageSmoothingQuality = 'high';
   if (!video || image.readyState >= image.HAVE_CURRENT_DATA) {
-    ctx.drawImage(image, (width - photoWidth) / 2, (height - photoHeight) / 2, photoWidth, photoHeight);
+    ctx.drawImage(image, ...rect);
   }
   if (video) {
+    // Keep the poster icon inside even a very wide or tall video.
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    const iconScale = Math.min(1, rect[2] / 100, rect[3] / 100);
+    ctx.scale(iconScale, iconScale);
     ctx.fillStyle = '#101914dc';
     ctx.beginPath();
-    ctx.arc(width / 2, height / 2, 47, 0, Math.PI * 2);
+    ctx.arc(0, 0, 47, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffe4a9';
     ctx.beginPath();
-    ctx.moveTo(width / 2 - 13, height / 2 - 23);
-    ctx.lineTo(width / 2 + 25, height / 2);
-    ctx.lineTo(width / 2 - 13, height / 2 + 23);
+    ctx.moveTo(-13, -23);
+    ctx.lineTo(25, 0);
+    ctx.lineTo(-13, 23);
     ctx.fill();
+    ctx.restore();
   }
 
   // Paint the brass star into the shared thumbnail and flying card texture only once.
@@ -155,11 +169,86 @@ const videoTypes = new Map([['mp4', 'video/mp4'], ['m4v', 'video/mp4'], ['mov', 
   ['webm', 'video/webm'], ['ogv', 'video/ogg']]);
 const videoMime = /^video\/[a-z0-9.+-]+$/i;
 
+function releaseVideo(video, src) {
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  URL.revokeObjectURL(src);
+}
+
+function makeVideoLoop(video, canvas, src) {
+  const width = canvas.width / videoScale, height = canvas.height / videoScale;
+  const rect = imageRect(width, height, video.videoWidth, video.videoHeight);
+  const ctx = canvas.getContext('2d');
+  // The star and two berries overlap the picture. Exclude them once, then
+  // draw only the fitted video, leaving the original decorative frame intact.
+  ctx.beginPath();
+  ctx.rect(0, 0, width, height);
+  for (const [x, y, radius] of [[width / 2, 21, 21], [32, 30, 5], [width - 32, height - 30, 5]]) {
+    ctx.moveTo(x + radius, y);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+  }
+  ctx.clip('evenodd');
+  ctx.imageSmoothingQuality = 'medium';
+  let session;
+  let blocked = false;
+  let lastTick = -1;
+  let lastTime = -1;
+
+  function pause() {
+    if (!session) return;
+    session = undefined;
+    video.pause();
+  }
+
+  async function start() {
+    const current = { playing: false };
+    session = current;
+    lastTick = -1;
+    try {
+      await video.play();
+      current.playing = true;
+    } catch {
+      // Pausing a pending play() rejects it too. Ignore stale attempts.
+      if (session !== current) return;
+      blocked = true;
+      pause();
+    }
+  }
+
+  function update(tick, texture) {
+    if (blocked) return;
+    if (!session) void start();
+    if (!session?.playing || tick === lastTick || video.paused || video.readyState < video.HAVE_CURRENT_DATA ||
+        video.currentTime === lastTime) return;
+    try {
+      ctx.drawImage(video, ...rect);
+    } catch {
+      // A bad frame must not stop the rest of the scene.
+      blocked = true;
+      pause();
+      return;
+    }
+    texture.needsUpdate = true;
+    lastTime = video.currentTime;
+    lastTick = tick;
+  }
+
+  function dispose() {
+    session = undefined;
+    blocked = true;
+    releaseVideo(video, src);
+  }
+
+  return { update, pause, dispose };
+}
+
 async function readVideo(file, name) {
   const video = document.createElement('video');
   video.preload = 'auto';
-  video.muted = true;
+  video.defaultMuted = video.muted = true;
   video.playsInline = true;
+  video.loop = true;
   const src = URL.createObjectURL(file);
   try {
     await new Promise((resolve, reject) => {
@@ -179,13 +268,12 @@ async function readVideo(file, name) {
       video.onerror = () => finish(new Error('Video could not be decoded'));
       video.src = src;
     });
-    return { kind: 'video', file, name, src, canvas: framePhoto(video), width: video.videoWidth, height: video.videoHeight };
+    const canvas = framePhoto(video);
+    return { kind: 'video', file, name, src, canvas, loop: makeVideoLoop(video, canvas, src),
+      width: video.videoWidth, height: video.videoHeight };
   } catch (error) {
-    URL.revokeObjectURL(src);
+    releaseVideo(video, src);
     throw error;
-  } finally {
-    video.removeAttribute('src');
-    video.load();
   }
 }
 
@@ -210,6 +298,8 @@ async function readSharedMedia({ src, name, kind, card }) {
 
 export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniforms) {
   const active = [];
+  let videos = [];
+  const visibleVideos = [];
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let firstAngle = 0;
@@ -258,13 +348,14 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
       depthWrite: false,
       rotation: [0.055, 0.105, -0.08, -0.04][slot % 4],
     }));
-    // Light the rim in the existing sprite draw. No extra meshes or per-frame texture uploads.
+    // Light the rim in the existing sprite draw without repainting the frame.
     const glint = { value: -1 };
     sprite.material.onBeforeCompile = (shader) => {
       shader.uniforms.uGlint = glint;
       shader.fragmentShader = 'uniform float uGlint;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
         #include <map_fragment>
         vec2 sizePx = vec2(textureSize(map, 0));
+        sizePx *= ${frameSize}.0 / max(sizePx.x, sizePx.y);
         vec2 edge = min(vMapUv, 1.0 - vMapUv) * sizePx;
         float rim = 1.0 - smoothstep(${frameBorder - 5}.0, ${frameBorder}.0, min(edge.x, edge.y));
         // Measure clockwise from the upper left, wrapping smoothly across the seam.
@@ -291,6 +382,7 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
   }
 
   function placeMedia() {
+    videos = active.filter(item => item.loop);
     if (!active.length) return;
     const placed = [];
     const step = Math.PI * 2 / active.length;
@@ -313,6 +405,11 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
     for (const { canvas, ...item } of media) {
       if (!cardStyles.includes(item.card)) item.card = chooseCard(active);
       const ornament = makeOrnament(canvas, active.length);
+      if (item.loop) {
+        const texture = ornament.sprite.material.map;
+        texture.generateMipmaps = false;
+        texture.minFilter = THREE.LinearFilter;
+      }
       tree.add(ornament.sprite);
       active.push({ ...item, ...ornament });
     }
@@ -325,11 +422,11 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
     for (let index = active.length - 1; index >= 0; index -= 1) {
       const item = active[index];
       if (!removing.has(item)) continue;
-      const { sprite, kind, src } = item;
+      const { sprite } = item;
+      item.loop?.dispose();
       tree.remove(sprite);
       sprite.material.map.dispose();
       sprite.material.dispose();
-      if (kind === 'video') URL.revokeObjectURL(src);
       if (lifted === sprite) lifted = undefined;
       active.splice(index, 1);
     }
@@ -381,6 +478,41 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
   }
 
   const projectedCenter = new THREE.Vector3();
+  function updateVideos(now, camera) {
+    if (!videos.length) return;
+    tree.updateWorldMatrix(true, false);
+    for (const item of videos) {
+      const { sprite } = item;
+      projectedCenter.copy(sprite.position).applyMatrix4(tree.matrixWorld).project(camera);
+      const diameter = Math.hypot(sprite.scale.x, sprite.scale.y);
+      if (sprite.visible && Math.abs(projectedCenter.x) <= 1 + diameter / (camera.right - camera.left) &&
+          Math.abs(projectedCenter.y) <= 1 + diameter / (camera.top - camera.bottom)) {
+        visibleVideos.push(item);
+      } else item.loop.pause();
+    }
+    // Share the tree's render clock: at most 20 fps per ornament, about
+    // 72 texture uploads/s total, without timers or individual frame loops.
+    const count = visibleVideos.length;
+    const tick = now / Math.max(50, count * 1000 / 72);
+    for (let i = 0; i < count; i++) {
+      const { loop, sprite } = visibleVideos[i];
+      // Stagger uploads instead of refreshing every visible video in the same frame.
+      loop.update(Math.floor(tick + i / count), sprite.material.map);
+    }
+    visibleVideos.length = 0;
+  }
+
+  function pauseVideos() {
+    for (const { loop } of videos) loop.pause();
+  }
+
+  addEventListener('pagehide', (event) => {
+    for (const { loop } of videos) {
+      if (event.persisted) loop.pause();
+      else loop.dispose();
+    }
+  });
+
   function nearest(x, y, canvas, camera) {
     if (!active.length) return;
     const { width, height } = canvas.getBoundingClientRect();
@@ -406,8 +538,11 @@ export function makePhotoDisplay(tree, ornaments, onTree, scatterTarget, uniform
   }
 
   return {
-    add, remove, update, pick, nearest,
-    lift(photo) { lifted = photo?.sprite; },
+    add, remove, update, pick, nearest, updateVideos, pauseVideos,
+    lift(photo) {
+      lifted = photo?.sprite;
+      photo?.loop?.pause();
+    },
     get count() { return active.length; },
     get items() { return [...active]; },
   };
